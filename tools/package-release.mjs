@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = fileURLToPath(new URL("..", import.meta.url));
 const dist = path.join(root, "dist");
 const zipPath = path.join(dist, "phase-clock.zip");
 const manifestPath = path.join(root, "module.json");
@@ -34,6 +35,9 @@ function stripZipComment(file) {
 }
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+const pending = execFileSync("git", ["status", "--porcelain", "--", ...include], { cwd: root, encoding: "utf8" }).trim();
+if (pending) throw new Error(`Commit release changes before packaging:\n${pending}`);
+
 fs.mkdirSync(dist, { recursive: true });
 fs.rmSync(zipPath, { force: true });
 
