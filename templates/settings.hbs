@@ -1,0 +1,287 @@
+<form class="pc-settings-form" data-settings-form>
+  <div class="pc-settings-scroll">
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Calendar</h3>
+          <p>Name the calendar and choose the weekday that begins its epoch year.</p>
+        </div>
+      </header>
+      <div class="pc-settings-grid pc-two-column">
+        <label class="pc-field">
+          <span>Calendar name</span>
+          <input type="text" data-calendar-name value="{{calendarName}}" placeholder="The Common Calendar">
+        </label>
+        <label class="pc-field">
+          <span>Start year</span>
+          <input type="number" data-start-year value="{{startYear}}" step="1">
+        </label>
+        <label class="pc-field">
+          <span>Weekday of the first day of the start year</span>
+          <select data-weekday-offset>
+            {{#each weekdayOptions}}
+              <option value="{{value}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <div class="pc-field pc-static-field">
+          <span>Week length</span>
+          <strong>{{weekdays.length}} days</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Current time</h3>
+          <p>Jump directly to a date and phase. The clock animates to the new position.</p>
+        </div>
+      </header>
+      <div class="pc-current-time">
+        <label class="pc-field">
+          <span>Year</span>
+          <input type="number" data-current-year value="{{currentTime.year}}" step="1">
+        </label>
+        <label class="pc-field">
+          <span>Month</span>
+          <select data-current-month>
+            {{#each monthOptions}}
+              <option value="{{value}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="pc-field">
+          <span>Day</span>
+          <input type="number" data-current-day value="{{currentTime.day}}" min="1" step="1">
+        </label>
+        <label class="pc-field">
+          <span>Phase</span>
+          <select data-current-phase>
+            {{#each phaseOptions}}
+              <option value="{{value}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <button type="button" class="pc-secondary pc-apply-time" data-action="applyTime">
+          <i class="fa-solid fa-clock"></i> Apply time
+        </button>
+      </div>
+      <p class="pc-muted">Currently {{currentTime.dateLong}} · {{currentTime.dateLabel}}</p>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Months</h3>
+          <p>The calendar year contains these months, in this order. Each can have a different length.</p>
+        </div>
+        <button type="button" class="pc-small-button" data-action="addMonth">
+          <i class="fa-solid fa-plus"></i> Add month
+        </button>
+      </header>
+      <div class="pc-settings-column-headings pc-month-columns">
+        <span>Month name</span><span>Abbr.</span><span>Days</span><span></span>
+      </div>
+      <div class="pc-settings-rows" data-month-rows>
+        {{#each months}}
+          <div class="pc-settings-row pc-month-row">
+            <input type="text" data-month-name value="{{name}}" aria-label="Month name" placeholder="Month name">
+            <input type="text" data-month-abbr value="{{abbr}}" maxlength="3" aria-label="Month abbreviation"
+                   placeholder="Jan">
+            <input type="number" data-month-days value="{{days}}" min="1" step="1" aria-label="Days in month">
+            <span class="pc-row-actions">
+              <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="-1"
+                      data-tooltip="Move month up" aria-label="Move month up">
+                <i class="fa-solid fa-arrow-up"></i>
+              </button>
+              <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="1"
+                      data-tooltip="Move month down" aria-label="Move month down">
+                <i class="fa-solid fa-arrow-down"></i>
+              </button>
+              <button type="button" class="pc-mini-button pc-danger" data-action="removeMonth"
+                      data-tooltip="Remove month" aria-label="Remove month">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </span>
+          </div>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Days of the week</h3>
+          <p>The number of days below is the week length. Drag the arrows to reorder them.</p>
+        </div>
+        <button type="button" class="pc-small-button" data-action="addWeekday">
+          <i class="fa-solid fa-plus"></i> Add weekday
+        </button>
+      </header>
+      <div class="pc-settings-rows pc-weekday-rows" data-weekday-rows>
+        {{#each weekdays}}
+          <div class="pc-settings-row pc-weekday-row">
+            <input type="text" data-weekday-name value="{{this}}" aria-label="Weekday name" placeholder="Weekday name">
+            <span class="pc-row-actions">
+              <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="-1"
+                      data-tooltip="Move weekday up" aria-label="Move weekday up">
+                <i class="fa-solid fa-arrow-up"></i>
+              </button>
+              <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="1"
+                      data-tooltip="Move weekday down" aria-label="Move weekday down">
+                <i class="fa-solid fa-arrow-down"></i>
+              </button>
+              <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekday"
+                      data-tooltip="Remove weekday" aria-label="Remove weekday">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </span>
+          </div>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Default day phases</h3>
+          <p>Used on ordinary days. The relative length controls how wide the phase is on the clock.</p>
+        </div>
+        <button type="button" class="pc-small-button" data-action="addPhase">
+          <i class="fa-solid fa-plus"></i> Add phase
+        </button>
+      </header>
+      <div class="pc-settings-column-headings pc-phase-columns">
+        <span>Phase</span><span>Length</span><span>Color</span><span></span>
+      </div>
+      <div class="pc-settings-rows" data-phase-rows>
+        {{#each phases}}
+          <div class="pc-settings-row pc-phase-row">
+            <input type="hidden" data-phase-id value="{{id}}">
+            <input type="text" data-phase-name value="{{name}}" aria-label="Phase name" placeholder="Phase name">
+            <input type="number" data-phase-length value="{{length}}" min="0.1" step="0.1" aria-label="Phase length">
+            <input type="color" data-phase-color value="{{color}}" aria-label="Phase color">
+            <span class="pc-row-actions">
+              <button type="button" class="pc-mini-button" data-action="movePhase" data-direction="-1"
+                      data-tooltip="Move phase up" aria-label="Move phase up">
+                <i class="fa-solid fa-arrow-up"></i>
+              </button>
+              <button type="button" class="pc-mini-button" data-action="movePhase" data-direction="1"
+                      data-tooltip="Move phase down" aria-label="Move phase down">
+                <i class="fa-solid fa-arrow-down"></i>
+              </button>
+              <button type="button" class="pc-mini-button pc-danger" data-action="removePhase"
+                      data-tooltip="Remove phase" aria-label="Remove phase">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </span>
+          </div>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Moons</h3>
+          <p>Cycle length is the number of days for a full lunar cycle. Offset can start a moon at a chosen phase.</p>
+        </div>
+        <button type="button" class="pc-small-button" data-action="addMoon">
+          <i class="fa-solid fa-plus"></i> Add moon
+        </button>
+      </header>
+      <div class="pc-settings-column-headings pc-moon-columns">
+        <span>Moon</span><span>Color</span><span>Cycle days</span><span>Offset</span><span></span>
+      </div>
+      <div class="pc-settings-rows" data-moon-rows>
+        {{#each moons}}
+          <div class="pc-settings-row pc-moon-row">
+            <input type="hidden" data-moon-id value="{{id}}">
+            <input type="text" data-moon-name value="{{name}}" aria-label="Moon name" placeholder="Moon name">
+            <input type="color" data-moon-color value="{{color}}" aria-label="Moon color">
+            <input type="number" data-moon-cycle value="{{cycleDays}}" min="0.01" step="0.1" aria-label="Cycle days">
+            <input type="number" data-moon-offset value="{{offset}}" min="0" max="1" step="0.01" aria-label="Offset">
+            <span class="pc-row-actions">
+              <button type="button" class="pc-mini-button pc-danger" data-action="removeMoon"
+                      data-tooltip="Remove moon" aria-label="Remove moon">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </span>
+          </div>
+        {{/each}}
+      </div>
+      {{#unless moons.length}}
+        <p class="pc-muted pc-empty-note">No moons are configured. The clock will hide the moon strip.</p>
+      {{/unless}}
+    </section>
+
+    <template data-month-template>
+      <div class="pc-settings-row pc-month-row">
+        <input type="text" data-month-name value="Month" aria-label="Month name" placeholder="Month name">
+        <input type="text" data-month-abbr value="Mon" maxlength="3" aria-label="Month abbreviation" placeholder="Mon">
+        <input type="number" data-month-days value="30" min="1" step="1" aria-label="Days in month">
+        <span class="pc-row-actions">
+          <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="-1"
+                  data-tooltip="Move month up" aria-label="Move month up"><i class="fa-solid fa-arrow-up"></i></button>
+          <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="1"
+                  data-tooltip="Move month down" aria-label="Move month down"><i class="fa-solid fa-arrow-down"></i></button>
+          <button type="button" class="pc-mini-button pc-danger" data-action="removeMonth"
+                  data-tooltip="Remove month" aria-label="Remove month"><i class="fa-solid fa-trash"></i></button>
+        </span>
+      </div>
+    </template>
+
+    <template data-weekday-template>
+      <div class="pc-settings-row pc-weekday-row">
+        <input type="text" data-weekday-name value="Day" aria-label="Weekday name" placeholder="Weekday name">
+        <span class="pc-row-actions">
+          <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="-1"
+                  data-tooltip="Move weekday up" aria-label="Move weekday up"><i class="fa-solid fa-arrow-up"></i></button>
+          <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="1"
+                  data-tooltip="Move weekday down" aria-label="Move weekday down"><i class="fa-solid fa-arrow-down"></i></button>
+          <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekday"
+                  data-tooltip="Remove weekday" aria-label="Remove weekday"><i class="fa-solid fa-trash"></i></button>
+        </span>
+      </div>
+    </template>
+
+    <template data-phase-template>
+      <div class="pc-settings-row pc-phase-row">
+        <input type="hidden" data-phase-id value="">
+        <input type="text" data-phase-name value="Phase" aria-label="Phase name" placeholder="Phase name">
+        <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
+        <input type="color" data-phase-color value="#d9a441" aria-label="Phase color">
+        <span class="pc-row-actions">
+          <button type="button" class="pc-mini-button" data-action="movePhase" data-direction="-1"
+                  data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+          <button type="button" class="pc-mini-button" data-action="movePhase" data-direction="1"
+                  data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+          <button type="button" class="pc-mini-button pc-danger" data-action="removePhase"
+                  data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+        </span>
+      </div>
+    </template>
+
+    <template data-moon-template>
+      <div class="pc-settings-row pc-moon-row">
+        <input type="hidden" data-moon-id value="">
+        <input type="text" data-moon-name value="Moon" aria-label="Moon name" placeholder="Moon name">
+        <input type="color" data-moon-color value="#e9e2c8" aria-label="Moon color">
+        <input type="number" data-moon-cycle value="29.5" min="0.01" step="0.1" aria-label="Cycle days">
+        <input type="number" data-moon-offset value="0" min="0" max="1" step="0.01" aria-label="Offset">
+        <span class="pc-row-actions">
+          <button type="button" class="pc-mini-button pc-danger" data-action="removeMoon"
+                  data-tooltip="Remove moon" aria-label="Remove moon"><i class="fa-solid fa-trash"></i></button>
+        </span>
+      </div>
+    </template>
+  </div>
+
+  <footer class="pc-settings-footer">
+    <span class="pc-muted">Changes apply to every client when saved.</span>
+    <button type="submit" class="pc-primary">
+      <i class="fa-solid fa-floppy-disk"></i> Save settings
+    </button>
+  </footer>
+</form>

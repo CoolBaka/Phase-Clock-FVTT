@@ -1,0 +1,630 @@
+import {
+  DEFAULT_CALENDAR,
+  DEFAULT_THEME,
+  MOON_PHASE_NAMES,
+  PHASE_PALETTE
+} from "./constants.mjs";
+
+/* -------------------------------------------------------------------------- */
+/*  Small helpers                                                             */
+/* -------------------------------------------------------------------------- */
+
+export const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+export const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
+
+export function clone(value) {
+  if ( value === undefined ) return undefined;
+  return JSON.parse(JSON.stringify(value));
+}
+
+export function makeId(prefix="id") {
+  const random = globalThis.crypto?.randomUUID?.().replaceAll("-", "").slice(0, 10)
+    ?? Math.random().toString(36).slice(2, 12);
+  return `${prefix}-${Date.now().toString(36)}-${random}`;
+}
+
+export function slugify(value, fallback="phase") {
+  const slug = String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || fallback;
+}
+
+export function asInteger(value, fallback=0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.trunc(number) : fallback;
+}
+
+export function asPositive(value, fallback=1) {
+  const number = Number(value);
+  return Number.isFinite(number) && (number > 0) ? number : fallback;
+}
+
+export function safeColor(value, fallback=PHASE_PALETTE[0]) {
+  if ( typeof value !== "string" ) return fallback;
+  const color = value.trim();
+  if ( /^#[0-9a-f]{3,8}$/i.test(color) ) return color;
+  if ( /^(rgb|hsl)a?\(/i.test(color) ) return color;
+  return fallback;
+}
+
+export function ordinal(number) {
+  const n = Math.abs(Math.trunc(number));
+  const suffix = (n % 100 >= 11 && n % 100 <= 13) ? "th"
+    : ({1: "st", 2: "nd", 3: "rd"}[n % 10] ?? "th");
+  return `${n}${suffix}`;
+}
+
+export function weekdayAbbreviation(name) {
+  const value = String(name ?? "").trim();
+  if ( !value ) return "?";
+  const first = value[0]?.toUpperCase() ?? "";
+  const second = value[1]?.toLowerCase() ?? "";
+  return `${first}${second}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Normalization                                                             */
+/* -------------------------------------------------------------------------- */
+
+function normalizePhases(phases, fallback=DEFAULT_CALENDAR.phases) {
+  const source = Array.isArray(phases) && phases.length ? phases : fallback;
+  const usedIds = new Set();
+  return source.map((raw, index) => {
+    const phase = (raw && typeof raw === "object") ? raw : {};
+    let id = slugify(phase.id || phase.name, `phase-${index + 1}`);
+    let unique = id;
+    let count = 2;
+    while ( usedIds.has(unique) ) unique = `${id}-${count++}`;
+    usedIds.add(unique);
+    return {
+      id: unique,
+      name: String(phase.name ?? `Phase ${index + 1}`).trim() || `Phase ${index + 1}`,
+      length: Math.max(0.1, Math.round(asPositive(phase.length, 1) * 100) / 100),
+      color: safeColor(phase.color, PHASE_PALETTE[index % PHASE_PALETTE.length])
+    };
+  });
+}
+
+export function normalizeCalendar(raw) {
+  const source = (raw && typeof raw === "object") ? raw : {};
+  const fallback = DEFAULT_CALENDAR;
+
+  const weekdays = (Array.isArray(source.weekdays) ? source.weekdays : fallback.weekdays)
+    .map((day, index) => String(day ?? "").trim() || `Day ${index + 1}`);
+  if ( !weekdays.length ) weekdays.push("Day 1");
+
+  const months = (Array.isArray(source.months) ? source.months : fallback.months)
+    .map((rawMonth, index) => {
+      const month = (rawMonth && typeof rawMonth === "object") ? rawMonth : {};
+      const name = String(month.name ?? `Month ${index + 1}`).trim() || `Month ${index + 1}`;
+      const abbr = String(month.abbr ?? name.slice(0, 3)).trim().slice(0, 3);
+      return {
+        name,
+        abbr: abbr || name.slice(0, 3),
+        days: Math.max(1, asInteger(month.days, 30))
+      };
+    });
+  if ( !months.length ) months.push({ name: "Month 1", days: 30 });
+
+  const usedMoonIds = new Set();
+  const moons = (Array.isArray(source.moons) ? source.moons : fallback.moons)
+    .map((rawMoon, index) => {
+      const moon = (rawMoon && typeof rawMoon === "object") ? rawMoon : {};
+      let id = slugify(moon.id || moon.name, `moon-${index + 1}`);
+      let unique = id;
+      let count = 2;
+      while ( usedMoonIds.has(unique) ) unique = `${id}-${count++}`;
+      usedMoonIds.add(unique);
+      return {
+        id: unique,
+        name: String(moon.name ?? `Moon ${index + 1}`).trim() || `Moon ${index + 1}`,
+        color: safeColor(moon.color, "#e9e2c8"),
+        cycleDays: Math.max(0.01, Math.round(asPositive(moon.cycleDays, 29.5) * 100) / 100),
+        offset: mod(Number.isFinite(Number(moon.offset)) ? Number(moon.offset) : 0, 1)
+      };
+    });
+
+  const weekdayOffset = mod(asInteger(source.weekdayOffset, fallback.weekdayOffset), weekdays.length);
+
+  return {
+    id: String(source.id ?? "custom-calendar"),
+    name: String(source.name ?? fallback.name).trim() || fallback.name,
+    startYear: asInteger(source.startYear, fallback.startYear),
+    weekdayOffset,
+    weekdays,
+    months,
+    phases: normalizePhases(source.phases, fallback.phases),
+    moons
+  };
+}
+
+export function normalizeSpecialDays(raw, calendar) {
+  const source = Array.isArray(raw) ? raw : [];
+  const usedIds = new Set();
+  return source.map((rawEntry, index) => {
+    const entry = (rawEntry && typeof rawEntry === "object") ? rawEntry : {};
+    let baseId = slugify(entry.id || entry.name, `special-${index + 1}`);
+    let id = baseId;
+    let count = 2;
+    while ( usedIds.has(id) ) id = `${baseId}-${count++}`;
+    usedIds.add(id);
+
+    const fallbackPhases = calendar.phases;
+    const phases = normalizePhases(entry.phases, fallbackPhases);
+
+    return {
+      id,
+      name: String(entry.name ?? "Special Day").trim() || "Special Day",
+      month: clamp(asInteger(entry.month, 0), 0, Math.max(0, calendar.months.length - 1)),
+      day: Math.max(0, asInteger(entry.day, 0)),
+      year: entry.repeatYearly === false ? asInteger(entry.year, calendar.startYear) : null,
+      repeatYearly: entry.repeatYearly !== false,
+      phases
+    };
+  });
+}
+
+export function normalizeEvents(raw, calendar) {
+  const source = Array.isArray(raw) ? raw : [];
+  const usedIds = new Set();
+  return source.map((rawEvent, index) => {
+    const event = (rawEvent && typeof rawEvent === "object") ? rawEvent : {};
+    let baseId = slugify(event.id || `event-${index + 1}`, `event-${index + 1}`);
+    let id = baseId;
+    let count = 2;
+    while ( usedIds.has(id) ) id = `${baseId}-${count++}`;
+    usedIds.add(id);
+
+    const repeatRaw = (event.repeat && typeof event.repeat === "object") ? event.repeat : {};
+    const repeat = {
+      type: ["none", "days", "weekly", "monthly", "yearly"].includes(repeatRaw.type)
+        ? repeatRaw.type : "none",
+      interval: Math.max(1, asInteger(repeatRaw.interval, 1))
+    };
+
+    return {
+      id,
+      year: asInteger(event.year, calendar.startYear),
+      month: clamp(asInteger(event.month, 0), 0, Math.max(0, calendar.months.length - 1)),
+      day: Math.max(0, asInteger(event.day, 0)),
+      description: String(event.description ?? "").trim(),
+      phases: Array.isArray(event.phases) ? event.phases.map(String) : [],
+      alarm: event.alarm === true,
+      repeat,
+      fired: Array.isArray(event.fired) ? event.fired.map(String).slice(-100) : [],
+      createdAt: asInteger(event.createdAt, 0)
+    };
+  });
+}
+
+export function normalizeTheme(raw) {
+  const source = (raw && typeof raw === "object") ? raw : {};
+  const colors = source.phaseColors;
+  return {
+    background: safeColor(source.background, DEFAULT_THEME.background),
+    panel: safeColor(source.panel, DEFAULT_THEME.panel),
+    text: safeColor(source.text, DEFAULT_THEME.text),
+    muted: safeColor(source.muted, DEFAULT_THEME.muted),
+    accent: safeColor(source.accent, DEFAULT_THEME.accent),
+    border: safeColor(source.border, DEFAULT_THEME.border),
+    clockFace: safeColor(source.clockFace, DEFAULT_THEME.clockFace),
+    clockRim: safeColor(source.clockRim, DEFAULT_THEME.clockRim),
+    innerFace: safeColor(source.innerFace, DEFAULT_THEME.innerFace),
+    pointer: safeColor(source.pointer, DEFAULT_THEME.pointer),
+    moonShadow: safeColor(source.moonShadow, DEFAULT_THEME.moonShadow),
+    panelOpacity: clamp(Number.isFinite(Number(source.panelOpacity))
+      ? Number(source.panelOpacity) : DEFAULT_THEME.panelOpacity, 0.15, 1),
+    blur: clamp(asInteger(source.blur, DEFAULT_THEME.blur), 0, 30),
+    radius: clamp(asInteger(source.radius, DEFAULT_THEME.radius), 0, 30),
+    fontPrimary: String(source.fontPrimary ?? DEFAULT_THEME.fontPrimary),
+    fontHeading: String(source.fontHeading ?? DEFAULT_THEME.fontHeading),
+    phaseColors: (Array.isArray(colors) && colors.length ? colors : DEFAULT_THEME.phaseColors)
+      .map((color, index) => safeColor(color, PHASE_PALETTE[index % PHASE_PALETTE.length]))
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Calendar mathematics                                                      */
+/* -------------------------------------------------------------------------- */
+
+export function getYearLength(calendar) {
+  return calendar.months.reduce((total, month) => total + month.days, 0);
+}
+
+export function getMonthStartDay(calendar, monthIndex) {
+  let total = 0;
+  for ( let i = 0; i < monthIndex; i++ ) total += calendar.months[i]?.days ?? 0;
+  return total;
+}
+
+export function getWeekday(calendar, absoluteDay) {
+  return mod(absoluteDay + calendar.weekdayOffset, calendar.weekdays.length);
+}
+
+export function getWeekdayForDate(calendar, date) {
+  return getWeekday(calendar, date.absoluteDay);
+}
+
+export function dateFromAbsolute(calendar, absoluteDay) {
+  const day = asInteger(absoluteDay, 0);
+  const yearLength = getYearLength(calendar);
+  const yearIndex = Math.floor(day / yearLength);
+  let dayOfYear = day - (yearIndex * yearLength);
+  const year = calendar.startYear + yearIndex;
+
+  let monthIndex = 0;
+  while ( monthIndex < calendar.months.length - 1 && dayOfYear >= calendar.months[monthIndex].days ) {
+    dayOfYear -= calendar.months[monthIndex].days;
+    monthIndex++;
+  }
+
+  const month = calendar.months[monthIndex];
+  const weekdayIndex = getWeekday(calendar, day);
+  return {
+    year,
+    month: monthIndex,
+    day: dayOfYear,
+    absoluteDay: day,
+    monthName: month.name,
+    monthAbbr: month.abbr ?? month.name.slice(0, 3),
+    monthDays: month.days,
+    weekdayIndex,
+    weekdayName: calendar.weekdays[weekdayIndex],
+    weekdayAbbr: weekdayAbbreviation(calendar.weekdays[weekdayIndex])
+  };
+}
+
+export function dateFromParts(calendar, year, month, day) {
+  const monthIndex = clamp(asInteger(month, 0), 0, Math.max(0, calendar.months.length - 1));
+  const dayIndex = clamp(asInteger(day, 0), 0, Math.max(0, calendar.months[monthIndex].days - 1));
+  const absoluteDay = ((asInteger(year, calendar.startYear) - calendar.startYear) * getYearLength(calendar))
+    + getMonthStartDay(calendar, monthIndex) + dayIndex;
+  return dateFromAbsolute(calendar, absoluteDay);
+}
+
+export function absoluteFromParts(calendar, year, month, day) {
+  return dateFromParts(calendar, year, month, day).absoluteDay;
+}
+
+export function formatDateShort(calendar, absoluteDay) {
+  const date = dateFromAbsolute(calendar, absoluteDay);
+  return `${date.monthAbbr}, ${ordinal(date.day + 1)}, ${date.weekdayAbbr}`;
+}
+
+export function formatDateLong(calendar, absoluteDay) {
+  const date = dateFromAbsolute(calendar, absoluteDay);
+  return `${date.weekdayName}, ${date.monthName} ${ordinal(date.day + 1)}, ${date.year}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Special days, phases, and state                                           */
+/* -------------------------------------------------------------------------- */
+
+export function getSpecialDayForDate(calendar, specialDays, date) {
+  if ( !Array.isArray(specialDays) ) return null;
+  return specialDays.find(special => {
+    if ( special.month !== date.month || special.day !== date.day ) return false;
+    if ( special.repeatYearly !== false ) return true;
+    return special.year === date.year;
+  }) ?? null;
+}
+
+export function getSpecialDayForAbsolute(calendar, specialDays, absoluteDay) {
+  return getSpecialDayForDate(calendar, specialDays, dateFromAbsolute(calendar, absoluteDay));
+}
+
+export function getPhasesForAbsolute(calendar, specialDays, absoluteDay) {
+  const special = getSpecialDayForAbsolute(calendar, specialDays, absoluteDay);
+  const phases = special?.phases?.length ? special.phases : calendar.phases;
+  return phases;
+}
+
+export function getPhaseLayout(calendar, specialDays, absoluteDay) {
+  const phases = getPhasesForAbsolute(calendar, specialDays, absoluteDay);
+  const total = phases.reduce((sum, phase) => sum + phase.length, 0) || 1;
+  let start = 0;
+  return {
+    phases,
+    total,
+    entries: phases.map((phase, index) => {
+      const end = start + (phase.length / total);
+      const entry = { phase, index, start, end };
+      start = end;
+      return entry;
+    })
+  };
+}
+
+export function normalizeState(calendar, specialDays, rawState) {
+  const source = (rawState && typeof rawState === "object") ? rawState : {};
+  const day = asInteger(source.day, 0);
+  const layout = getPhaseLayout(calendar, specialDays, day);
+  const phase = clamp(asInteger(source.phase, 0), 0, layout.phases.length - 1);
+  return { day, phase };
+}
+
+export function stepState(calendar, specialDays, rawState, delta) {
+  let state = normalizeState(calendar, specialDays, rawState);
+  let remaining = Math.abs(asInteger(delta, 0));
+  const direction = Math.sign(asInteger(delta, 0));
+  while ( remaining-- > 0 ) {
+    const layout = getPhaseLayout(calendar, specialDays, state.day);
+    if ( direction > 0 ) {
+      state.phase++;
+      if ( state.phase >= layout.phases.length ) {
+        state.day++;
+        state.phase = 0;
+      }
+    }
+    else {
+      state.phase--;
+      if ( state.phase < 0 ) {
+        state.day--;
+        const prevLayout = getPhaseLayout(calendar, specialDays, state.day);
+        state.phase = prevLayout.phases.length - 1;
+      }
+    }
+  }
+  return state;
+}
+
+export function advanceToNextDay(calendar, specialDays, rawState) {
+  const state = normalizeState(calendar, specialDays, rawState);
+  return { day: state.day + 1, phase: 0 };
+}
+
+export function getPhaseAtProgress(layout, progress) {
+  const p = clamp(Number(progress), 0, 1);
+  if ( p >= 1 ) {
+    const last = layout.entries[layout.entries.length - 1];
+    return { ...last, phase: last.phase, active: true };
+  }
+  return layout.entries.find(entry => p >= entry.start && p < entry.end)
+    ?? layout.entries[0];
+}
+
+export function getPhaseCenterProgress(layout, phaseIndex) {
+  const entry = layout.entries[clamp(phaseIndex, 0, layout.entries.length - 1)];
+  return entry ? (entry.start + entry.end) / 2 : 0;
+}
+
+export function getPhaseStartProgress(layout, phaseIndex) {
+  const entry = layout.entries[clamp(phaseIndex, 0, layout.entries.length - 1)];
+  return entry ? entry.start : 0;
+}
+
+export function getDayProgress(calendar, specialDays, rawState, position="center") {
+  const state = normalizeState(calendar, specialDays, rawState);
+  const layout = getPhaseLayout(calendar, specialDays, state.day);
+  return position === "start"
+    ? getPhaseStartProgress(layout, state.phase)
+    : getPhaseCenterProgress(layout, state.phase);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Clock geometry and transitions                                            */
+/* -------------------------------------------------------------------------- */
+
+function polar(cx, cy, radius, degrees) {
+  const radians = degrees * Math.PI / 180;
+  return { x: cx + (radius * Math.cos(radians)), y: cy + (radius * Math.sin(radians)) };
+}
+
+export function buildWedges(layout, {
+  cx = 170,
+  cy = 185,
+  radius = 158,
+  startAngle = 180,
+  endAngle = 360,
+  gap = 0.55
+} = {}) {
+  const range = endAngle - startAngle;
+  return layout.entries.map(entry => {
+    const a0 = startAngle + (range * entry.start) + (gap / 2);
+    const a1 = startAngle + (range * entry.end) - (gap / 2);
+    const p0 = polar(cx, cy, radius, a0);
+    const p1 = polar(cx, cy, radius, a1);
+    const largeArc = (a1 - a0) > 180 ? 1 : 0;
+    return {
+      ...entry,
+      path: `M ${cx} ${cy} L ${p0.x.toFixed(2)} ${p0.y.toFixed(2)} `
+        + `A ${radius} ${radius} 0 ${largeArc} 1 ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} Z`,
+      color: entry.phase.color || PHASE_PALETTE[entry.index % PHASE_PALETTE.length]
+    };
+  });
+}
+
+export function buildTransition(calendar, specialDays, rawPrevious, rawNext) {
+  const previous = normalizeState(calendar, specialDays, rawPrevious);
+  const next = normalizeState(calendar, specialDays, rawNext);
+  const segments = [];
+
+  const addSegment = (dayIndex, from, to) => {
+    const layout = getPhaseLayout(calendar, specialDays, dayIndex);
+    if ( Math.abs(to - from) < 0.00001 && segments.length ) return;
+    segments.push({ dayIndex, layout, from, to });
+  };
+
+  if ( next.day === previous.day ) {
+    const layout = getPhaseLayout(calendar, specialDays, previous.day);
+    addSegment(previous.day, getPhaseCenterProgress(layout, previous.phase),
+      getPhaseCenterProgress(layout, next.phase));
+  }
+  else if ( next.day > previous.day ) {
+    const previousLayout = getPhaseLayout(calendar, specialDays, previous.day);
+    addSegment(previous.day, getPhaseCenterProgress(previousLayout, previous.phase), 1);
+
+    for ( let day = previous.day + 1; day < next.day; day++ ) addSegment(day, 0, 1);
+
+    const nextLayout = getPhaseLayout(calendar, specialDays, next.day);
+    addSegment(next.day, 0, getPhaseCenterProgress(nextLayout, next.phase));
+  }
+  else {
+    const previousLayout = getPhaseLayout(calendar, specialDays, previous.day);
+    addSegment(previous.day, getPhaseCenterProgress(previousLayout, previous.phase), 0);
+
+    for ( let day = previous.day - 1; day > next.day; day-- ) addSegment(day, 1, 0);
+
+    const nextLayout = getPhaseLayout(calendar, specialDays, next.day);
+    addSegment(next.day, 1, getPhaseCenterProgress(nextLayout, next.phase));
+  }
+
+  const totalSpan = segments.reduce((sum, segment) => sum + Math.abs(segment.to - segment.from), 0);
+  const travelDays = Math.abs(next.day - previous.day);
+  const duration = travelDays > 0
+    ? Math.min(6000, Math.max(1800, 1300 + (totalSpan * 900)))
+    : Math.min(6000, Math.max(900, totalSpan * 2100));
+
+  return {
+    previous,
+    next,
+    segments,
+    totalSpan,
+    duration,
+    direction: next.day === previous.day
+      ? Math.sign(next.phase - previous.phase)
+      : Math.sign(next.day - previous.day)
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Moons                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export function moonPhaseFraction(moon, absoluteDay, dayFraction=0) {
+  const days = Number(absoluteDay) + clamp(Number(dayFraction) || 0, 0, 1);
+  return mod((days / moon.cycleDays) + moon.offset, 1);
+}
+
+export function moonLitPath(fraction, cx=12, cy=12, radius=10) {
+  const phase = mod(Number(fraction) || 0, 1);
+  const top = `${cx} ${cy - radius}`;
+  const bottom = `${cx} ${cy + radius}`;
+  const cos = Math.cos(phase * Math.PI * 2);
+  const rx = Math.max(0.001, radius * Math.abs(cos));
+  let outer;
+  let terminator;
+  if ( phase < 0.25 ) {
+    outer = `A ${radius} ${radius} 0 0 1 ${bottom}`;
+    terminator = `A ${rx} ${radius} 0 0 0 ${top}`;
+  }
+  else if ( phase < 0.5 ) {
+    outer = `A ${radius} ${radius} 0 0 1 ${bottom}`;
+    terminator = `A ${rx} ${radius} 0 0 1 ${top}`;
+  }
+  else if ( phase < 0.75 ) {
+    outer = `A ${radius} ${radius} 0 0 0 ${bottom}`;
+    terminator = `A ${rx} ${radius} 0 0 0 ${top}`;
+  }
+  else {
+    outer = `A ${radius} ${radius} 0 0 0 ${bottom}`;
+    terminator = `A ${rx} ${radius} 0 0 1 ${top}`;
+  }
+  return `M ${top} ${outer} ${terminator} Z`;
+}
+
+export function getMoonView(moon, absoluteDay, dayFraction=0) {
+  const fraction = moonPhaseFraction(moon, absoluteDay, dayFraction);
+  const illumination = (1 - Math.cos(fraction * Math.PI * 2)) / 2;
+  const phaseIndex = Math.round(fraction * 8) % 8;
+  return {
+    ...moon,
+    fraction,
+    phase: fraction,
+    phaseIndex,
+    phaseName: MOON_PHASE_NAMES[phaseIndex],
+    illumination,
+    illuminationPercent: Math.round(illumination * 100),
+    path: moonLitPath(fraction)
+  };
+}
+
+export function resolveMoonPhaseTarget(input) {
+  if ( typeof input === "string" ) {
+    const index = MOON_PHASE_NAMES.findIndex(name => name.toLowerCase() === input.trim().toLowerCase());
+    if ( index >= 0 ) return index / 8;
+    const numeric = Number(input);
+    if ( Number.isFinite(numeric) ) return mod(numeric, 1);
+    return null;
+  }
+  if ( typeof input === "number" ) {
+    if ( !Number.isFinite(input) ) return null;
+    return mod(input, 1);
+  }
+  if ( input && typeof input === "object" ) {
+    if ( typeof input.name === "string" ) return resolveMoonPhaseTarget(input.name);
+    if ( Number.isFinite(Number(input.fraction)) ) return mod(Number(input.fraction), 1);
+    if ( Number.isFinite(Number(input.phase)) ) return mod(Number(input.phase), 1);
+  }
+  return null;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Events and recurrences                                                    */
+/* -------------------------------------------------------------------------- */
+
+export function getEventStartAbsolute(calendar, event) {
+  return absoluteFromParts(calendar, event.year, event.month, event.day);
+}
+
+export function eventOccursOn(calendar, event, date) {
+  const start = getEventStartAbsolute(calendar, event);
+  const absoluteDay = date.absoluteDay;
+  if ( absoluteDay < start ) return false;
+
+  switch ( event.repeat?.type ?? "none" ) {
+    case "none":
+      return absoluteDay === start;
+    case "days": {
+      const interval = Math.max(1, asInteger(event.repeat.interval, 1));
+      return ((absoluteDay - start) % interval) === 0;
+    }
+    case "weekly":
+      return ((absoluteDay - start) % calendar.weekdays.length) === 0;
+    case "monthly":
+      return date.day === event.day;
+    case "yearly":
+      return (date.month === event.month) && (date.day === event.day);
+    default:
+      return absoluteDay === start;
+  }
+}
+
+export function getEventsForDate(calendar, events, date) {
+  return events.filter(event => eventOccursOn(calendar, event, date));
+}
+
+export function getEventFireEntry(calendar, specialDays, event) {
+  const layout = getPhaseLayout(calendar, specialDays, getEventStartAbsolute(calendar, event));
+  const selected = layout.entries
+    .filter(entry => event.phases.includes(entry.phase.id))
+    .sort((a, b) => a.index - b.index);
+  return selected[0] ?? null;
+}
+
+export function getEventPhaseNames(calendar, specialDays, event, absoluteDay) {
+  const layout = getPhaseLayout(calendar, specialDays, absoluteDay);
+  return layout.entries
+    .filter(entry => event.phases.includes(entry.phase.id))
+    .sort((a, b) => a.index - b.index)
+    .map(entry => entry.phase.name);
+}
+
+export function formatRepeat(calendar, event) {
+  switch ( event.repeat?.type ?? "none" ) {
+    case "days":
+      return `Every ${Math.max(1, asInteger(event.repeat.interval, 1))} days`;
+    case "weekly":
+      return "Weekly";
+    case "monthly":
+      return "Monthly";
+    case "yearly":
+      return "Yearly";
+    default:
+      return "Once";
+  }
+}

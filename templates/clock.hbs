@@ -1,0 +1,35 @@
+<div class="pc-clock">
+  <div class="pc-clock-stage">
+    <svg class="pc-clock-svg" viewBox="0 0 220 128" role="img"
+         aria-label="Day phase clock. Current phase: {{phaseName}}.">
+      <g class="pc-wedges" data-wedges>{{{wedges}}}</g>
+      <path class="pc-clock-outer-rim" d="M 20 117 A 90 90 0 0 1 200 117 Z"></path>
+      <g class="pc-clock-pointer" data-pointer transform="rotate({{pointerRotation}} 110 117)">
+        <line class="pc-clock-pointer-outline" x1="110" y1="117" x2="110" y2="32"></line>
+        <line class="pc-clock-pointer-line" x1="110" y1="117" x2="110" y2="32"></line>
+      </g>
+      <path class="pc-clock-inner-face" d="M 42.5 117 A 67.5 67.5 0 0 1 177.5 117 Z"></path>
+      <circle class="pc-clock-pivot" cx="110" cy="117" r="3.6"></circle>
+      <path class="pc-clock-inner-rim" d="M 42.5 117 A 67.5 67.5 0 0 1 177.5 117"></path>
+    </svg>
+
+    <div class="pc-clock-center">
+      <button type="button" class="pc-clock-date" data-clock-date data-action="openCalendar"
+              data-tooltip="{{dateLong}} · Open Calendar">{{dateLabel}}</button>
+
+      <div class="pc-clock-phase-line">
+        <button type="button" class="pc-clock-control pc-clock-prev" data-action="decrease"
+                data-tooltip="Previous phase" aria-label="Previous phase">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <div class="pc-clock-phase" data-clock-phase>{{phaseName}}</div>
+        <button type="button" class="pc-clock-control pc-clock-next" data-action="increase"
+                data-tooltip="Next phase" aria-label="Next phase">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="pc-clock-moons {{#unless hasMoons}}empty{{/unless}}" data-moons>{{{moonsHtml}}}</div>
+  </div>
+</div>

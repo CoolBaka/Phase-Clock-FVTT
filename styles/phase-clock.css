@@ -1,0 +1,1594 @@
+/* ========================================================================== */
+/*  Phase Clock — default theme and window chrome                             */
+/* ========================================================================== */
+
+:root {
+  --pc-bg: #141414;
+  --pc-panel: #242424;
+  --pc-text: #f3efe2;
+  --pc-muted: #a8a18f;
+  --pc-accent: #ee9b3a;
+  --pc-border: #6e5940;
+  --pc-clock-face: #191919;
+  --pc-clock-rim: #0b0a08;
+  --pc-clock-inner: #242424;
+  --pc-pointer: #ee9b3a;
+  --pc-moon-shadow: #11100e;
+  --pc-panel-bg: rgba(36, 36, 36, 0.96);
+  --pc-window-bg: rgba(20, 20, 20, 0.96);
+  --pc-panel-soft: rgba(36, 36, 36, 0.69);
+  --pc-row-bg: rgba(20, 20, 20, 0.32);
+  --pc-blur: 6px;
+  --pc-radius: 10px;
+  --pc-font-primary: "Signika", sans-serif;
+  --pc-font-heading: "Modesto Condensed", "Signika", serif;
+  --pc-phase-1: #d9a441;
+  --pc-phase-2: #e6c96a;
+  --pc-phase-3: #d97a3c;
+  --pc-phase-4: #91628f;
+  --pc-phase-5: #3f4f73;
+  --pc-phase-6: #c94f6d;
+  --pc-phase-7: #4f7a6a;
+  --pc-phase-8: #8b4a3d;
+}
+
+.phase-clock.application {
+  color: var(--pc-text);
+  border: 1px solid color-mix(in srgb, var(--pc-border) 62%, transparent);
+  border-radius: var(--pc-radius);
+  background: var(--pc-window-bg);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(var(--pc-blur));
+  font-family: var(--pc-font-primary);
+  overflow: hidden;
+}
+
+.phase-clock .window-header {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--pc-panel) 92%, white 8%), var(--pc-panel));
+  border-bottom: 1px solid color-mix(in srgb, var(--pc-border) 45%, transparent);
+  color: var(--pc-text);
+  font-family: var(--pc-font-heading);
+}
+
+.phase-clock .window-title {
+  color: var(--pc-text);
+  font-family: var(--pc-font-heading);
+  font-size: 20px;
+  letter-spacing: 0.025em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.phase-clock .window-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  color: var(--pc-text);
+  background: transparent;
+  overflow: hidden;
+}
+
+.phase-clock h1,
+.phase-clock h2,
+.phase-clock h3,
+.phase-clock h4 {
+  font-family: var(--pc-font-heading);
+  color: var(--pc-text);
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+
+.phase-clock [hidden] {
+  display: none !important;
+}
+
+.phase-clock .pc-muted {
+  color: var(--pc-muted);
+}
+
+.phase-clock .pc-empty-note {
+  margin: 4px 0 12px;
+  font-size: 12px;
+  font-style: italic;
+}
+
+/* ========================================================================== */
+/*  Clock                                                                     */
+/* ========================================================================== */
+
+/* The clock HUD is not a framed Foundry window. Its root ignores pointer
+   events so tokens remain selectable in the transparent corners; only the
+   painted clock shapes, moon icons, date link, and controls receive input. */
+.phase-clock-clock {
+  position: fixed;
+  left: 96px;
+  top: 96px;
+  z-index: 80;
+  width: 243px;
+  height: auto;
+  color: var(--pc-text);
+  font-family: var(--pc-font-primary);
+  pointer-events: none;
+  user-select: none;
+}
+
+.phase-clock-clock .pc-clock {
+  width: 100%;
+  padding: 3px 11px 6px;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+.phase-clock-clock .pc-clock-stage {
+  position: relative;
+  width: 100%;
+  max-width: 220px;
+  margin: 0 auto;
+  aspect-ratio: 220 / 128;
+  pointer-events: none;
+}
+
+.phase-clock-clock .pc-clock-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.phase-clock-clock .pc-wedge {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.phase-clock-clock .pc-clock-inner-face {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.phase-clock-clock.dragging .pc-wedge {
+  cursor: grabbing;
+}
+
+.phase-clock-clock.dragging .pc-clock-inner-face {
+  cursor: grabbing;
+}
+
+.phase-clock-clock .pc-clock-outer-rim,
+.phase-clock-clock .pc-clock-inner-rim,
+.phase-clock-clock .pc-clock-pointer,
+.phase-clock-clock .pc-clock-pivot {
+  pointer-events: none;
+}
+
+body.pc-hud-dragging {
+  user-select: none;
+  cursor: grabbing;
+}
+
+.pc-wedge {
+  stroke: color-mix(in srgb, var(--pc-bg) 82%, transparent);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  transition: filter 160ms ease;
+}
+
+.pc-wedge.active {
+  filter: brightness(1.2) saturate(1.12);
+}
+
+.pc-wedge:hover {
+  filter: brightness(1.12) saturate(1.06);
+}
+
+.pc-clock-outer-rim {
+  fill: none;
+  stroke: var(--pc-clock-rim, #0b0a08);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.pc-clock-inner-face {
+  fill: var(--pc-clock-inner);
+}
+
+.pc-clock-inner-rim {
+  fill: none;
+  stroke: color-mix(in srgb, var(--pc-border) 68%, transparent);
+  stroke-width: 1.4;
+}
+
+.pc-clock-pointer {
+  transition: opacity 70ms linear;
+}
+
+.pc-clock-pointer.hidden {
+  opacity: 0;
+}
+
+.pc-clock-pointer-outline {
+  stroke: rgba(10, 10, 10, 0.78);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.pc-clock-pointer-line {
+  stroke: var(--pc-pointer);
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pc-pointer) 48%, transparent));
+}
+
+.pc-clock-pivot {
+  fill: var(--pc-pointer);
+  stroke: var(--pc-clock-inner);
+  stroke-width: 1.5;
+}
+
+.pc-clock-center {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 135px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pc-clock-date {
+  pointer-events: auto;
+  max-width: 124px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pc-text);
+  font-family: var(--pc-font-heading);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.pc-clock-date:hover,
+.pc-clock-date:focus-visible {
+  color: var(--pc-accent);
+  background: color-mix(in srgb, var(--pc-accent) 10%, transparent);
+  outline: none;
+}
+
+.pc-clock-phase-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.pc-clock-phase {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: color-mix(in srgb, var(--pc-current-phase, var(--pc-accent)) 66%, var(--pc-text));
+  font-family: var(--pc-font-heading);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 120ms ease;
+}
+
+.pc-clock-moons {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.pc-clock-moons.empty {
+  display: none;
+}
+
+.pc-moon {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pc-moon-size, 18px);
+  height: var(--pc-moon-size, 18px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.phase-clock-clock.dragging .pc-moon {
+  cursor: grabbing;
+}
+
+.pc-moon-icon {
+  width: 100%;
+  height: 100%;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+
+.pc-moon-shadow {
+  fill: var(--pc-moon-shadow);
+}
+
+.pc-moon-outline {
+  fill: none;
+  stroke: color-mix(in srgb, var(--pc-border) 66%, transparent);
+  stroke-width: 1;
+}
+
+.pc-clock-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pc-muted);
+  font-size: 8px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 120ms ease, opacity 120ms ease;
+}
+
+.pc-clock-control:hover:not(:disabled),
+.pc-clock-control:focus-visible:not(:disabled) {
+  color: var(--pc-accent);
+  outline: none;
+}
+
+.pc-clock-control:focus-visible:not(:disabled) {
+  outline: 1px solid color-mix(in srgb, var(--pc-accent) 72%, transparent);
+  outline-offset: 1px;
+}
+
+.pc-clock-prev {
+  order: -1;
+}
+
+.pc-clock-next {
+  order: 1;
+}
+
+.phase-clock-clock.pc-animating .pc-clock-control {
+  pointer-events: none;
+  opacity: 0.68;
+}
+
+/* ========================================================================== */
+/*  Calendar                                                                  */
+/* ========================================================================== */
+
+.pc-calendar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+
+.pc-calendar-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 18px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--pc-border) 42%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--pc-panel) 82%, transparent), transparent);
+}
+
+.pc-calendar-heading {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.pc-calendar-heading h2 {
+  margin: 0;
+  color: var(--pc-text);
+  font-size: 29px;
+  line-height: 1;
+}
+
+.pc-calendar-heading h2 span {
+  color: var(--pc-accent);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.pc-calendar-heading p {
+  margin: 5px 0 0;
+  color: var(--pc-muted);
+  font-family: var(--pc-font-primary);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.pc-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--pc-muted);
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.pc-icon-button:hover,
+.pc-icon-button:focus-visible {
+  border-color: color-mix(in srgb, var(--pc-border) 58%, transparent);
+  background: var(--pc-row-bg);
+  color: var(--pc-accent);
+  outline: none;
+}
+
+.pc-calendar-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  max-height: calc(100vh - 180px);
+}
+
+.pc-calendar-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px 16px 10px;
+  overflow-y: auto;
+}
+
+.pc-weekdays {
+  display: grid;
+  grid-template-columns: repeat(var(--pc-week-length), minmax(0, 1fr));
+  gap: 5px;
+  padding: 0 1px 6px;
+}
+
+.pc-weekday {
+  min-width: 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--pc-border) 26%, transparent);
+  color: var(--pc-muted);
+  font-family: var(--pc-font-heading);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.055em;
+  text-align: center;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--pc-week-length), minmax(0, 1fr));
+  gap: 5px;
+}
+
+.pc-calendar-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 58px;
+  padding: 5px 6px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--pc-row-bg);
+  color: var(--pc-text);
+  font-family: var(--pc-font-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background 110ms ease, border-color 110ms ease, transform 110ms ease;
+  overflow: hidden;
+}
+
+.pc-calendar-day:hover:not(.pc-calendar-blank),
+.pc-calendar-day:focus-visible:not(.pc-calendar-blank) {
+  border-color: color-mix(in srgb, var(--pc-accent) 52%, transparent);
+  background: color-mix(in srgb, var(--pc-panel) 72%, var(--pc-bg));
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.pc-calendar-day.special {
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--pc-accent) 12%, transparent), transparent 64%),
+    var(--pc-row-bg);
+}
+
+.pc-calendar-day.current {
+  border-color: color-mix(in srgb, var(--pc-accent) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc-accent) 22%, transparent);
+}
+
+.pc-calendar-day.selected {
+  border-color: var(--pc-accent);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--pc-accent) 24%, transparent), transparent 70%),
+    var(--pc-row-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc-accent) 28%, transparent);
+}
+
+.pc-calendar-blank {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+
+.pc-day-number {
+  color: var(--pc-text);
+  font-family: var(--pc-font-heading);
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.pc-calendar-day.current .pc-day-number {
+  color: var(--pc-accent);
+}
+
+.pc-day-special {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  margin-top: 2px;
+  color: color-mix(in srgb, var(--pc-accent) 82%, var(--pc-text));
+  font-size: 8.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-day-special i {
+  font-size: 6px;
+  flex: 0 0 auto;
+}
+
+.pc-day-events {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--pc-accent);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.pc-day-events i {
+  font-size: 4px;
+}
+
+.pc-day-current-marker {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pc-accent);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--pc-accent) 65%, transparent);
+}
+
+.pc-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 2px 0;
+  color: var(--pc-muted);
+  font-size: 10px;
+}
+
+.pc-calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pc-calendar-legend i {
+  font-size: 6px;
+}
+
+.pc-legend-current {
+  color: var(--pc-accent);
+}
+
+.pc-legend-event {
+  color: #e26f62;
+}
+
+.pc-legend-special {
+  color: var(--pc-accent);
+  font-size: 8px !important;
+}
+
+.pc-calendar-rail {
+  display: flex;
+  flex: 0 0 68px;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 6px;
+  border-left: 1px solid color-mix(in srgb, var(--pc-border) 42%, transparent);
+  background: var(--pc-panel-soft);
+}
+
+.pc-rail-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 52px;
+  min-height: 54px;
+  padding: 6px 2px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pc-muted);
+  font-family: var(--pc-font-primary);
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 110ms ease, background 110ms ease, border-color 110ms ease;
+}
+
+.pc-rail-button i {
+  font-size: 17px;
+}
+
+.pc-rail-button:hover:not(:disabled),
+.pc-rail-button:focus-visible:not(:disabled) {
+  border-color: color-mix(in srgb, var(--pc-border) 48%, transparent);
+  background: var(--pc-row-bg);
+  color: var(--pc-accent);
+  outline: none;
+}
+
+.pc-rail-button.active {
+  border-color: color-mix(in srgb, var(--pc-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--pc-accent) 10%, transparent);
+  color: var(--pc-accent);
+}
+
+.pc-rail-button:disabled {
+  opacity: 0.33;
+  cursor: not-allowed;
+}
+
+/* Day panel ---------------------------------------------------------------- */
+
+.pc-day-panel {
+  display: flex;
+  flex: 0 0 326px;
+  flex-direction: column;
+  min-width: 0;
+  max-height: calc(100vh - 180px);
+  border-left: 1px solid color-mix(in srgb, var(--pc-border) 42%, transparent);
+  background: color-mix(in srgb, var(--pc-panel) 50%, transparent);
+}
+
+.pc-day-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--pc-border) 30%, transparent);
+}
+
+.pc-day-panel-header h3 {
+  margin: 0;
+  color: var(--pc-text);
+  font-size: 20px;
+  line-height: 1.05;
+}
+
+.pc-day-panel-header p {
+  margin: 3px 0 0;
+  color: var(--pc-muted);
+  font-size: 10px;
+}
+
+.pc-day-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px 18px;
+  overflow-y: auto;
+}
+
+.pc-panel-section {
+  padding: 10px 0 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--pc-border) 24%, transparent);
+}
+
+.pc-panel-section:last-child {
+  border-bottom: 0;
+}
+
+.pc-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pc-section-header h4 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pc-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pc-accent) 16%, transparent);
+  color: var(--pc-accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pc-readonly-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-bottom: 10px;
+  padding: 8px 9px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 30%, transparent);
+  border-radius: 5px;
+  background: var(--pc-row-bg);
+  color: var(--pc-muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.pc-readonly-note i {
+  margin-top: 1px;
+  color: var(--pc-accent);
+}
+
+.pc-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 9px;
+  color: var(--pc-text);
+  font-family: var(--pc-font-heading);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.pc-switch input,
+.pc-check input,
+.pc-phase-check input {
+  accent-color: var(--pc-accent);
+}
+
+.pc-event-toggle {
+  margin-top: 12px;
+}
+
+.pc-special-settings {
+  margin: 2px 0 10px;
+  padding: 9px 0 2px 11px;
+  border-left: 2px solid color-mix(in srgb, var(--pc-accent) 50%, transparent);
+}
+
+.pc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 8px;
+  color: var(--pc-text);
+  font-size: 11px;
+}
+
+.pc-field > span,
+.pc-field > legend {
+  color: var(--pc-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.phase-clock input[type="text"],
+.phase-clock input[type="number"],
+.phase-clock input[type="color"],
+.phase-clock select,
+.phase-clock textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 7px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 42%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--pc-bg) 72%, transparent);
+  color: var(--pc-text);
+  font-family: var(--pc-font-primary);
+  font-size: 12px;
+  line-height: 1.25;
+  outline: none;
+  transition: border-color 110ms ease, box-shadow 110ms ease;
+}
+
+.phase-clock input[type="color"] {
+  min-width: 28px;
+  height: 28px;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.phase-clock input:focus,
+.phase-clock select:focus,
+.phase-clock textarea:focus {
+  border-color: var(--pc-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc-accent) 16%, transparent);
+}
+
+.phase-clock textarea {
+  resize: vertical;
+  min-height: 62px;
+}
+
+.phase-clock input[type="range"] {
+  width: 100%;
+  accent-color: var(--pc-accent);
+}
+
+.phase-clock input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--pc-accent);
+  cursor: pointer;
+}
+
+.phase-clock input::placeholder,
+.phase-clock textarea::placeholder {
+  color: color-mix(in srgb, var(--pc-muted) 62%, transparent);
+}
+
+.pc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pc-text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pc-inline-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 13px;
+  margin: 6px 0 8px;
+}
+
+.pc-phase-editor {
+  margin-top: 8px;
+}
+
+.pc-phase-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  color: var(--pc-text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.pc-phase-editor-heading .pc-muted {
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pc-phase-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pc-special-settings .pc-phase-row {
+  display: grid;
+  grid-template-columns: minmax(76px, 1fr) 45px 27px repeat(3, 23px);
+  gap: 3px;
+  align-items: center;
+}
+
+.pc-special-settings .pc-phase-row input[type="text"],
+.pc-special-settings .pc-phase-row input[type="number"] {
+  padding: 4px 5px;
+  font-size: 10.5px;
+}
+
+.pc-special-settings .pc-phase-row input[type="color"] {
+  height: 24px;
+  min-width: 24px;
+  padding: 1px;
+}
+
+.pc-mini-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pc-muted);
+  font-size: 9px;
+  cursor: pointer;
+  transition: color 110ms ease, background 110ms ease, border-color 110ms ease;
+}
+
+.pc-mini-button:hover,
+.pc-mini-button:focus-visible {
+  border-color: color-mix(in srgb, var(--pc-border) 45%, transparent);
+  background: var(--pc-row-bg);
+  color: var(--pc-accent);
+  outline: none;
+}
+
+.pc-mini-button.pc-danger:hover,
+.pc-mini-button.pc-danger:focus-visible {
+  color: #ef756b;
+}
+
+.pc-small-button,
+.pc-secondary,
+.pc-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 5px;
+  font-family: var(--pc-font-primary);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 110ms ease, border-color 110ms ease, color 110ms ease, background 110ms ease;
+}
+
+.pc-small-button {
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 42%, transparent);
+  background: var(--pc-row-bg);
+  color: var(--pc-muted);
+  font-size: 10px;
+}
+
+.pc-small-button:hover,
+.pc-small-button:focus-visible {
+  border-color: var(--pc-accent);
+  color: var(--pc-accent);
+  outline: none;
+}
+
+.pc-secondary {
+  padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 48%, transparent);
+  background: var(--pc-row-bg);
+  color: var(--pc-text);
+  font-size: 11px;
+}
+
+.pc-secondary:hover,
+.pc-secondary:focus-visible {
+  border-color: var(--pc-accent);
+  color: var(--pc-accent);
+  outline: none;
+}
+
+.pc-primary {
+  padding: 9px 16px;
+  border: 1px solid color-mix(in srgb, var(--pc-accent) 76%, black 10%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc-accent) 92%, white 8%), var(--pc-accent));
+  color: #20160c;
+  font-size: 12px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+}
+
+.pc-primary:hover,
+.pc-primary:focus-visible {
+  transform: translateY(-1px);
+  color: #140e08;
+  outline: 2px solid color-mix(in srgb, var(--pc-accent) 30%, transparent);
+  outline-offset: 1px;
+}
+
+.pc-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.pc-panel-actions .pc-primary {
+  width: 100%;
+}
+
+/* Event cards -------------------------------------------------------------- */
+
+.pc-day-events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pc-event-card {
+  padding: 7px 8px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 28%, transparent);
+  border-radius: 5px;
+  background: var(--pc-row-bg);
+}
+
+.pc-event-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pc-event-card-header strong {
+  color: var(--pc-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.pc-event-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 1px;
+}
+
+.pc-event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  margin-top: 5px;
+  color: var(--pc-muted);
+  font-size: 9px;
+}
+
+.pc-event-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pc-event-meta i {
+  color: color-mix(in srgb, var(--pc-accent) 72%, var(--pc-muted));
+  font-size: 8px;
+}
+
+.pc-event-phases > span {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pc-accent) 9%, transparent);
+  color: color-mix(in srgb, var(--pc-accent) 80%, var(--pc-text));
+}
+
+.pc-event-repeat.active {
+  color: var(--pc-accent);
+}
+
+.pc-event-alarm {
+  color: #e28d80;
+}
+
+.pc-event-form {
+  margin-top: 7px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--pc-border) 26%, transparent);
+}
+
+.pc-phase-fieldset {
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+.pc-phase-fieldset legend {
+  margin-bottom: 4px;
+}
+
+.pc-phase-fieldset legend .pc-muted {
+  font-size: 9px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.pc-phase-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.pc-phase-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pc-text);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.pc-phase-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--phase-color, var(--pc-accent));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.pc-repeat-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 7px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 24%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--pc-bg) 20%, transparent);
+}
+
+.pc-repeat-options .pc-field {
+  flex: 1 1 130px;
+  margin-bottom: 0;
+}
+
+.pc-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--pc-muted);
+  font-size: 10px;
+}
+
+.pc-inline-field input {
+  width: 52px;
+}
+
+/* ========================================================================== */
+/*  Settings and theme forms                                                  */
+/* ========================================================================== */
+
+.phase-clock-settings .window-content,
+.phase-clock-theme .window-content {
+  height: 100%;
+  min-height: 0;
+}
+
+.pc-settings-form,
+.pc-theme-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.pc-settings-scroll,
+.pc-theme-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 18px 24px;
+  overflow-y: auto;
+}
+
+.pc-settings-section {
+  margin-bottom: 13px;
+  padding: 13px 14px 14px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 32%, transparent);
+  border-radius: 7px;
+  background: var(--pc-row-bg);
+}
+
+.pc-settings-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 11px;
+}
+
+.pc-settings-section-header h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.pc-settings-section-header p {
+  margin: 4px 0 0;
+  color: var(--pc-muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.pc-settings-section-header > .pc-small-button {
+  flex: 0 0 auto;
+  width: auto;
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.pc-settings-grid {
+  display: grid;
+  gap: 9px 12px;
+}
+
+.pc-two-column {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pc-settings-grid .pc-field {
+  margin-bottom: 0;
+}
+
+.pc-static-field {
+  justify-content: flex-end;
+}
+
+.pc-static-field strong {
+  padding: 5px 0;
+  color: var(--pc-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pc-current-time {
+  display: grid;
+  grid-template-columns: 80px minmax(110px, 1.2fr) 70px minmax(110px, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.pc-current-time .pc-field {
+  margin-bottom: 0;
+}
+
+.pc-apply-time {
+  height: 30px;
+  white-space: nowrap;
+}
+
+.pc-settings-column-headings {
+  display: grid;
+  gap: 4px;
+  padding: 0 1px 4px;
+  color: var(--pc-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.pc-month-columns {
+  grid-template-columns: minmax(0, 1fr) 58px 64px 83px;
+}
+
+.pc-phase-columns {
+  grid-template-columns: minmax(0, 1fr) 62px 34px 83px;
+}
+
+.pc-moon-columns {
+  grid-template-columns: minmax(0, 1fr) 34px 62px 52px 27px;
+}
+
+.pc-settings-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pc-settings-row {
+  display: grid;
+  gap: 4px;
+  align-items: center;
+}
+
+.pc-settings-row input[type="text"],
+.pc-settings-row input[type="number"] {
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.pc-settings-row input[type="color"] {
+  height: 26px;
+  padding: 1px;
+}
+
+.pc-month-row {
+  grid-template-columns: minmax(0, 1fr) 58px 64px 83px;
+}
+
+.pc-weekday-row {
+  grid-template-columns: minmax(0, 1fr) 83px;
+}
+
+.pc-settings-rows .pc-phase-row {
+  grid-template-columns: minmax(0, 1fr) 62px 34px 83px;
+}
+
+.pc-moon-row {
+  grid-template-columns: minmax(0, 1fr) 34px 62px 52px 83px;
+}
+
+.pc-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1px;
+}
+
+.pc-row-actions .pc-mini-button {
+  width: 25px;
+  height: 25px;
+}
+
+.pc-settings-footer,
+.pc-theme-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 10px 18px;
+  border-top: 1px solid color-mix(in srgb, var(--pc-border) 40%, transparent);
+  background: color-mix(in srgb, var(--pc-panel) 82%, transparent);
+}
+
+.pc-theme-footer {
+  justify-content: flex-end;
+}
+
+.pc-theme-scroll .pc-settings-section {
+  background: color-mix(in srgb, var(--pc-panel) 30%, transparent);
+}
+
+.pc-color-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 8px;
+}
+
+.pc-color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--pc-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.pc-color-field input[type="color"] {
+  width: 100%;
+  height: 32px;
+}
+
+.pc-phase-palette {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pc-palette-color {
+  align-items: center;
+  text-align: center;
+}
+
+.pc-palette-color span {
+  color: var(--pc-muted);
+  font-size: 9px;
+}
+
+.pc-theme-ranges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pc-range-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--pc-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.pc-range-field > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pc-range-field output {
+  color: var(--pc-accent);
+  font-family: var(--pc-font-heading);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.pc-saving {
+  opacity: 0.74;
+  pointer-events: none;
+}
+
+/* ========================================================================== */
+/*  Scene-control clock button                                                */
+/* ========================================================================== */
+
+#scene-controls-layers .phase-clock-control-item {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid color-mix(in srgb, var(--color-border-light-primary, #7a7971) 28%, transparent);
+}
+
+#scene-controls-layers .phase-clock-toggle {
+  color: var(--pc-text, #f3efe2);
+}
+
+#scene-controls-layers .phase-clock-toggle.active {
+  color: var(--pc-accent, #ee9b3a);
+  text-shadow: 0 0 7px color-mix(in srgb, var(--pc-accent, #ee9b3a) 60%, transparent);
+}
+
+/* ========================================================================== */
+/*  Chat alarm card                                                           */
+/* ========================================================================== */
+
+.phase-clock-chat-card {
+  padding: 7px 8px;
+  border-left: 3px solid var(--pc-accent, #ee9b3a);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--pc-panel, #242424) 64%, transparent);
+}
+
+.phase-clock-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pc-text, #f3efe2);
+  font-size: 11px;
+}
+
+.phase-clock-chat-header i {
+  color: var(--pc-accent, #ee9b3a);
+}
+
+.phase-clock-chat-description {
+  margin: 5px 0 0;
+  color: var(--pc-text, #f3efe2);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* ========================================================================== */
+/*  Utility and responsive tweaks                                             */
+/* ========================================================================== */
+
+.pc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 760px) {
+  .pc-calendar-body {
+    flex-wrap: wrap;
+    max-height: none;
+  }
+
+  .pc-day-panel {
+    flex-basis: 100%;
+    max-height: 420px;
+    border-top: 1px solid color-mix(in srgb, var(--pc-border) 42%, transparent);
+    border-left: 0;
+  }
+
+  .pc-calendar-rail {
+    order: 3;
+    flex: 0 0 100%;
+    flex-direction: row;
+    justify-content: center;
+    border-top: 1px solid color-mix(in srgb, var(--pc-border) 42%, transparent);
+    border-left: 0;
+  }
+
+  .pc-rail-button {
+    flex-direction: row;
+    width: auto;
+    min-height: 34px;
+    padding: 5px 10px;
+  }
+
+  .pc-rail-button i {
+    font-size: 13px;
+  }
+
+  .pc-two-column,
+  .pc-theme-ranges {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pc-current-time {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pc-phase-palette {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

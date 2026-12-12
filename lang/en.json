@@ -1,0 +1,15 @@
+{
+  "PHASECLOCK": {
+    "Title": "Phase Clock",
+    "OpenCalendar": "Open Calendar",
+    "Clock": "Clock",
+    "Settings": "Calendar Settings",
+    "Theme": "Theme Settings",
+    "PreviousPhase": "Previous phase",
+    "NextPhase": "Next phase",
+    "NewDay": "Start a new day",
+    "Moons": "Moons",
+    "NoSelection": "Select a day in the calendar first",
+    "Saved": "Phase Clock settings saved."
+  }
+}

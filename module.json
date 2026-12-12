@@ -1,0 +1,35 @@
+{
+  "id": "phase-clock",
+  "title": "Phase Clock",
+  "description": "A clockwork calendar with weighted day phases, custom calendars, moons, holidays, events, alarms, and a themeable clock UI.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14.371",
+    "maximum": "14"
+  },
+  "authors": [
+    {
+      "name": "CoolBaka"
+    }
+  ],
+  "esmodules": [
+    "scripts/phase-clock.mjs"
+  ],
+  "styles": [
+    "styles/phase-clock.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ],
+  "socket": true,
+  "url": "https://github.com/CoolBaka/Phase-Clock-FVTT",
+  "manifest": "https://github.com/CoolBaka/Phase-Clock-FVTT/releases/latest/download/module.json",
+  "download": "https://github.com/CoolBaka/Phase-Clock-FVTT/releases/latest/download/phase-clock.zip",
+  "readme": "https://github.com/CoolBaka/Phase-Clock-FVTT/blob/main/README.md",
+  "license": "https://github.com/CoolBaka/Phase-Clock-FVTT/blob/main/LICENSE"
+}

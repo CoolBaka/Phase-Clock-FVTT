@@ -1,0 +1,291 @@
+<div class="pc-calendar">
+  <header class="pc-calendar-header">
+    <button type="button" class="pc-icon-button pc-calendar-nav" data-action="prevMonth"
+            data-tooltip="Previous month" aria-label="Previous month">
+      <i class="fa-solid fa-chevron-left"></i>
+    </button>
+    <div class="pc-calendar-heading">
+      <h2>{{monthName}} <span>{{year}}</span></h2>
+      <p>{{calendarName}} · Today: {{todayLabel}}</p>
+    </div>
+    <button type="button" class="pc-icon-button pc-calendar-nav" data-action="nextMonth"
+            data-tooltip="Next month" aria-label="Next month">
+      <i class="fa-solid fa-chevron-right"></i>
+    </button>
+  </header>
+
+  <div class="pc-calendar-body">
+    <main class="pc-calendar-main">
+      <div class="pc-weekdays" style="--pc-week-length: {{weekLength}}">
+        {{#each weekdays}}<div class="pc-weekday">{{this}}</div>{{/each}}
+      </div>
+
+      <div class="pc-calendar-grid" style="--pc-week-length: {{weekLength}}">
+        {{#each cells}}
+          {{#if blank}}
+            <div class="pc-calendar-day pc-calendar-blank"></div>
+          {{else}}
+            <button type="button" class="pc-calendar-day {{classes}}" data-action="selectDay"
+                    data-absolute-day="{{absoluteDay}}" data-tooltip="{{title}}"
+                    aria-label="{{title}}" aria-pressed="{{selected}}">
+              <span class="pc-day-number">{{day}}</span>
+              {{#if specialName}}<span class="pc-day-special"><i class="fa-solid fa-star"></i>{{specialName}}</span>{{/if}}
+              {{#if eventCount}}<span class="pc-day-events"><i class="fa-solid fa-circle"></i>{{eventCount}}</span>{{/if}}
+              {{#if current}}<span class="pc-day-current-marker"></span>{{/if}}
+            </button>
+          {{/if}}
+        {{/each}}
+      </div>
+
+      <footer class="pc-calendar-legend">
+        <span><i class="fa-solid fa-circle pc-legend-current"></i> Current day</span>
+        <span><i class="fa-solid fa-circle pc-legend-event"></i> Events</span>
+        <span><i class="fa-solid fa-star pc-legend-special"></i> Special day</span>
+      </footer>
+    </main>
+
+    {{#if dayPanelOpen}}
+      {{#if panel}}
+        <aside class="pc-day-panel" data-day-panel>
+          <header class="pc-day-panel-header">
+            <div>
+              <h3>{{panel.selectedLabel}}</h3>
+              <p>{{panel.selectedWeekday}} · {{panel.selectedMonth}} {{panel.selectedOrdinal}}, {{panel.selectedYear}}</p>
+            </div>
+            <button type="button" class="pc-icon-button" data-action="closeDayPanel"
+                    data-tooltip="Close day menu" aria-label="Close day menu">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </header>
+
+          <div class="pc-day-panel-scroll">
+            {{#unless isGM}}
+              <div class="pc-readonly-note">
+                <i class="fa-solid fa-eye"></i>
+                The GM can edit special days and events. You can still view them here.
+              </div>
+            {{/unless}}
+
+            {{#if isGM}}
+              <section class="pc-panel-section">
+                <label class="pc-switch">
+                  <input type="checkbox" data-special-toggle {{#if panel.special.checked}}checked{{/if}}>
+                  <span>Make Special</span>
+                </label>
+
+                <div class="pc-special-settings" data-special-settings {{#unless panel.special.checked}}hidden{{/unless}}>
+                  <input type="hidden" data-special-id value="{{panel.special.id}}">
+                  <label class="pc-field">
+                    <span>Special day name</span>
+                    <input type="text" data-special-name value="{{panel.special.name}}" placeholder="Festival of the Moon">
+                  </label>
+                  <label class="pc-check">
+                    <input type="checkbox" data-special-yearly {{#if panel.special.repeatYearly}}checked{{/if}}>
+                    Repeats yearly
+                  </label>
+
+                  <div class="pc-phase-editor">
+                    <div class="pc-phase-editor-heading">
+                      <span>Phases for this day</span>
+                      <span class="pc-muted">Length changes the slice size</span>
+                    </div>
+                    <div class="pc-phase-rows" data-special-phase-rows>
+                      {{#each panel.specialPhases}}
+                        <div class="pc-phase-row">
+                          <input type="hidden" data-phase-id value="{{id}}">
+                          <input type="text" data-phase-name value="{{name}}" aria-label="Phase name"
+                                 placeholder="Phase name">
+                          <input type="number" data-phase-length value="{{length}}" min="0.1" step="0.1"
+                                 aria-label="Phase length" title="Relative phase length">
+                          <input type="color" data-phase-color value="{{color}}" aria-label="Phase color"
+                                 title="Phase color">
+                          <button type="button" class="pc-mini-button" data-action="moveSpecialPhase"
+                                  data-direction="-1" data-tooltip="Move phase up" aria-label="Move phase up">
+                            <i class="fa-solid fa-arrow-up"></i>
+                          </button>
+                          <button type="button" class="pc-mini-button" data-action="moveSpecialPhase"
+                                  data-direction="1" data-tooltip="Move phase down" aria-label="Move phase down">
+                            <i class="fa-solid fa-arrow-down"></i>
+                          </button>
+                          <button type="button" class="pc-mini-button pc-danger" data-action="removeSpecialPhase"
+                                  data-tooltip="Remove phase" aria-label="Remove phase">
+                            <i class="fa-solid fa-trash"></i>
+                          </button>
+                        </div>
+                      {{/each}}
+                    </div>
+
+                    <template data-special-phase-template>
+                      <div class="pc-phase-row">
+                        <input type="hidden" data-phase-id value="">
+                        <input type="text" data-phase-name value="Phase" aria-label="Phase name" placeholder="Phase name">
+                        <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+                               aria-label="Phase length" title="Relative phase length">
+                        <input type="color" data-phase-color value="#d9a441" aria-label="Phase color" title="Phase color">
+                        <button type="button" class="pc-mini-button" data-action="moveSpecialPhase"
+                                data-direction="-1" data-tooltip="Move phase up" aria-label="Move phase up">
+                          <i class="fa-solid fa-arrow-up"></i>
+                        </button>
+                        <button type="button" class="pc-mini-button" data-action="moveSpecialPhase"
+                                data-direction="1" data-tooltip="Move phase down" aria-label="Move phase down">
+                          <i class="fa-solid fa-arrow-down"></i>
+                        </button>
+                        <button type="button" class="pc-mini-button pc-danger" data-action="removeSpecialPhase"
+                                data-tooltip="Remove phase" aria-label="Remove phase">
+                          <i class="fa-solid fa-trash"></i>
+                        </button>
+                      </div>
+                    </template>
+
+                    <button type="button" class="pc-small-button" data-action="addSpecialPhase">
+                      <i class="fa-solid fa-plus"></i> Add phase
+                    </button>
+                  </div>
+                </div>
+              </section>
+            {{/if}}
+
+            <section class="pc-panel-section">
+              <header class="pc-section-header">
+                <h4>Events</h4>
+                <span class="pc-badge">{{panel.events.length}}</span>
+              </header>
+
+              {{#if panel.events.length}}
+                <div class="pc-day-events-list">
+                  {{#each panel.events}}
+                    <article class="pc-event-card">
+                      <header class="pc-event-card-header">
+                        <strong>{{description}}</strong>
+                        {{#if @root.isGM}}
+                          <span class="pc-event-actions">
+                            <button type="button" class="pc-mini-button" data-action="editEvent"
+                                    data-event-id="{{id}}" data-tooltip="Edit event" aria-label="Edit event">
+                              <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button type="button" class="pc-mini-button pc-danger" data-action="deleteEvent"
+                                    data-event-id="{{id}}" data-tooltip="Delete event" aria-label="Delete event">
+                              <i class="fa-solid fa-trash"></i>
+                            </button>
+                          </span>
+                        {{/if}}
+                      </header>
+                      <div class="pc-event-meta">
+                        {{#if phaseNames.length}}
+                          <span class="pc-event-phases">
+                            <i class="fa-solid fa-layer-group"></i>
+                            {{#each phaseNames}}<span>{{this}}</span>{{/each}}
+                          </span>
+                        {{/if}}
+                        <span class="pc-event-repeat {{#if isRecurring}}active{{/if}}">
+                          <i class="fa-solid fa-rotate"></i> {{repeatLabel}}
+                        </span>
+                        {{#if alarm}}
+                          <span class="pc-event-alarm"><i class="fa-solid fa-bell"></i> Alarm</span>
+                        {{/if}}
+                      </div>
+                    </article>
+                  {{/each}}
+                </div>
+              {{else}}
+                <p class="pc-muted pc-empty-note">No events on this day.</p>
+              {{/if}}
+
+              {{#if isGM}}
+                <label class="pc-switch pc-event-toggle">
+                  <input type="checkbox" data-event-toggle {{#if panel.eventOpen}}checked{{/if}}>
+                  <span>Event</span>
+                </label>
+
+                <div class="pc-event-form" data-event-form {{#unless panel.eventOpen}}hidden{{/unless}}>
+                  <input type="hidden" data-event-id value="{{panel.eventId}}">
+                  <input type="hidden" data-event-start-year value="{{panel.eventStart.year}}">
+                  <input type="hidden" data-event-start-month value="{{panel.eventStart.month}}">
+                  <input type="hidden" data-event-start-day value="{{panel.eventStart.day}}">
+
+                  <label class="pc-field">
+                    <span>Description</span>
+                    <textarea data-event-description rows="3" placeholder="What happens at this time?">{{panel.eventDescription}}</textarea>
+                  </label>
+
+                  <fieldset class="pc-field pc-phase-fieldset">
+                    <legend>Phases <span class="pc-muted">(choose one or more)</span></legend>
+                    <div class="pc-phase-checks">
+                      {{#each panel.eventPhaseOptions}}
+                        <label class="pc-phase-check" style="--phase-color: {{color}}">
+                          <input type="checkbox" data-event-phase value="{{id}}" {{#if checked}}checked{{/if}}>
+                          <span class="pc-phase-swatch"></span>
+                          <span>{{name}}</span>
+                        </label>
+                      {{/each}}
+                    </div>
+                  </fieldset>
+
+                  <div class="pc-inline-checks">
+                    <label class="pc-check">
+                      <input type="checkbox" data-event-alarm {{#if panel.eventAlarm}}checked{{/if}}>
+                      Alarm
+                    </label>
+                    <label class="pc-check">
+                      <input type="checkbox" data-event-repeatable {{#if panel.eventRepeatable}}checked{{/if}}>
+                      Repeatable
+                    </label>
+                  </div>
+
+                  <div class="pc-repeat-options" data-repeat-options {{#unless panel.eventRepeatable}}hidden{{/unless}}>
+                    <label class="pc-field">
+                      <span>Repeat</span>
+                      <select data-event-repeat>
+                        {{#each panel.repeatOptions}}
+                          <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+                        {{/each}}
+                      </select>
+                    </label>
+                    <label class="pc-inline-field">
+                      <span>Every</span>
+                      <input type="number" data-event-repeat-interval value="{{panel.eventRepeatInterval}}" min="1" step="1">
+                      <span>days</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pc-panel-actions">
+                  <button type="button" class="pc-primary" data-action="saveDay">
+                    <i class="fa-solid fa-floppy-disk"></i> Save day
+                  </button>
+                </div>
+              {{/if}}
+            </section>
+          </div>
+        </aside>
+      {{/if}}
+    {{/if}}
+
+    <nav class="pc-calendar-rail" aria-label="Calendar actions">
+      <button type="button" class="pc-rail-button {{#if noteActive}}active{{/if}}"
+              data-action="toggleDayPanel" data-tooltip="{{noteTooltip}}" aria-label="{{noteTooltip}}"
+              {{#if noteDisabled}}disabled{{/if}}>
+        <i class="fa-solid fa-note-sticky"></i>
+        <span>Note</span>
+      </button>
+      {{#if isGM}}
+        <button type="button" class="pc-rail-button" data-action="openSettings"
+                data-tooltip="Calendar settings" aria-label="Calendar settings">
+          <i class="fa-solid fa-gear"></i>
+          <span>Setup</span>
+        </button>
+      {{/if}}
+      <button type="button" class="pc-rail-button" data-action="openTheme"
+              data-tooltip="Theme settings" aria-label="Theme settings">
+        <i class="fa-solid fa-paintbrush"></i>
+        <span>Theme</span>
+      </button>
+      <button type="button" class="pc-rail-button" data-action="jumpToSelected"
+              data-tooltip="{{hourglassTooltip}}" aria-label="{{hourglassTooltip}}"
+              {{#if hourglassDisabled}}disabled{{/if}}>
+        <i class="fa-solid fa-hourglass-half"></i>
+        <span>Move</span>
+      </button>
+    </nav>
+  </div>
+</div>

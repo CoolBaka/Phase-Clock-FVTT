@@ -1,0 +1,160 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  dateFromAbsolute,
+  dateFromParts,
+  absoluteFromParts,
+  formatDateShort,
+  getPhaseLayout,
+  stepState,
+  normalizeSpecialDays,
+  normalizeCalendar,
+  normalizeEvents,
+  getSpecialDayForAbsolute,
+  buildTransition,
+  eventOccursOn,
+  getMoonView,
+  moonLitPath,
+  resolveMoonPhaseTarget,
+  buildWedges,
+  normalizeTheme
+} from "../scripts/calendar-utils.mjs";
+import { DEFAULT_CALENDAR, DEFAULT_SPECIAL_DAYS, DEFAULT_THEME, PHASE_PALETTE } from "../scripts/constants.mjs";
+
+const calendar = normalizeCalendar(DEFAULT_CALENDAR);
+const specials = normalizeSpecialDays(DEFAULT_SPECIAL_DAYS, calendar);
+
+test("default calendar starts on January 1, 2026, a Thursday", () => {
+  const date = dateFromAbsolute(calendar, 0);
+  assert.equal(date.year, 2026);
+  assert.equal(date.monthName, "January");
+  assert.equal(date.day, 0);
+  assert.equal(date.weekdayName, "Thursday");
+});
+
+test("date conversion preserves custom dates", () => {
+  const abs = absoluteFromParts(calendar, 2026, 6, 3);
+  const date = dateFromAbsolute(calendar, abs);
+  assert.equal(date.monthName, "July");
+  assert.equal(date.day, 3);
+  assert.equal(formatDateShort(calendar, abs), "Jul, 4th, Sa");
+  const roundTrip = dateFromParts(calendar, 2027, 11, 24);
+  assert.equal(roundTrip.year, 2027);
+  assert.equal(roundTrip.monthName, "December");
+  assert.equal(roundTrip.day, 24);
+});
+
+test("default holidays are special days", () => {
+  const independence = absoluteFromParts(calendar, 2026, 6, 3);
+  const special = getSpecialDayForAbsolute(calendar, specials, independence);
+  assert.equal(special?.name, "Independence Day");
+  assert.equal(getPhaseLayout(calendar, specials, independence).phases.length, 4);
+
+  const christmas = getSpecialDayForAbsolute(calendar, specials,
+    absoluteFromParts(calendar, 2027, 11, 24));
+  assert.equal(christmas?.name, "Christmas Day");
+});
+
+test("custom month abbreviations are normalized and used in short dates", () => {
+  const custom = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    months: [
+      { name: "Firstmonth", abbr: "Fir", days: 10 },
+      { name: "Secondmonth", days: 10 }
+    ]
+  });
+  assert.equal(custom.months[0].abbr, "Fir");
+  assert.equal(custom.months[1].abbr, "Sec");
+  assert.equal(formatDateShort(custom, 10), "Sec, 1st, Su");
+});
+
+test("theme normalization includes a configurable clock rim", () => {
+  assert.equal(normalizeTheme({}).clockRim, DEFAULT_THEME.clockRim);
+  assert.equal(normalizeTheme({ clockRim: "#ff0000" }).clockRim, "#ff0000");
+});
+
+test("phases can be weighted differently", () => {
+  const custom = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    phases: [
+      { id: "a", name: "A", length: 2 },
+      { id: "b", name: "B", length: 1 }
+    ]
+  });
+  const layout = getPhaseLayout(custom, [], 0);
+  assert.ok(Math.abs((layout.entries[0].end - layout.entries[0].start) - (2 / 3)) < 1e-9);
+  assert.ok(Math.abs((layout.entries[1].end - layout.entries[1].start) - (1 / 3)) < 1e-9);
+});
+
+test("stepping forward and backward crosses phase and day boundaries", () => {
+  const forward = stepState(calendar, specials, { day: 0, phase: 4 }, 1);
+  assert.deepEqual(forward, { day: 1, phase: 0 });
+  const backward = stepState(calendar, specials, { day: 1, phase: 0 }, -1);
+  assert.deepEqual(backward, { day: 0, phase: 3 });
+});
+
+test("transition construction and 6-second cap", () => {
+  const transition = buildTransition(calendar, specials, { day: 0, phase: 0 }, { day: 160, phase: 0 });
+  assert.ok(transition.segments.length > 2);
+  assert.ok(transition.duration <= 6000);
+  assert.ok(transition.duration >= 1000);
+});
+
+test("event recurrence handles fixed, weekly, monthly, and yearly events", () => {
+  const start = dateFromAbsolute(calendar, absoluteFromParts(calendar, 2026, 6, 3));
+  const annual = normalizeEvents([{
+    id: "annual",
+    year: 2026,
+    month: 6,
+    day: 3,
+    description: "Annual",
+    repeat: { type: "yearly", interval: 1 },
+    phases: ["morning"]
+  }], calendar)[0];
+  assert.equal(eventOccursOn(calendar, annual, dateFromAbsolute(calendar,
+    absoluteFromParts(calendar, 2027, 6, 3))), true);
+  assert.equal(eventOccursOn(calendar, annual, dateFromAbsolute(calendar,
+    absoluteFromParts(calendar, 2027, 6, 4))), false);
+
+  const weekly = normalizeEvents([{
+    id: "weekly",
+    year: 2026,
+    month: 6,
+    day: 3,
+    description: "Weekly",
+    repeat: { type: "weekly", interval: 1 },
+    phases: ["morning"]
+  }], calendar)[0];
+  assert.equal(eventOccursOn(calendar, weekly, dateFromAbsolute(calendar, start.absoluteDay + 7)), true);
+  assert.equal(eventOccursOn(calendar, weekly, dateFromAbsolute(calendar, start.absoluteDay + 6)), false);
+});
+
+test("moon phase names, illumination and SVG paths are stable", () => {
+  assert.equal(resolveMoonPhaseTarget("Full Moon"), 0.5);
+  assert.equal(resolveMoonPhaseTarget(0.25), 0.25);
+  assert.equal(resolveMoonPhaseTarget(1.25), 0.25);
+  const moon = calendar.moons[0];
+  const view = getMoonView(moon, 0, 0);
+  assert.equal(typeof view.phaseName, "string");
+  assert.ok(view.illumination >= 0 && view.illumination <= 1);
+  assert.match(moonLitPath(0), /^M /);
+  assert.match(moonLitPath(0.5), /^M /);
+});
+
+test("wedge colors and paths are generated for every phase", () => {
+  const layout = getPhaseLayout(calendar, specials, 2);
+  const wedges = buildWedges(layout);
+  assert.equal(wedges.length, 5);
+  for ( const wedge of wedges ) {
+    assert.match(wedge.path, /^M /);
+    assert.ok(PHASE_PALETTE.length > 0);
+  }
+});
+
+test("normalization repairs empty calendars enough to render", () => {
+  const repaired = normalizeCalendar({ months: [], weekdays: [], phases: [], moons: [] });
+  assert.ok(repaired.months.length >= 1);
+  assert.ok(repaired.weekdays.length >= 1);
+  assert.ok(repaired.phases.length >= 1);
+  assert.equal(repaired.moons.length, 0);
+});

@@ -1,0 +1,140 @@
+<form class="pc-theme-form" data-theme-form>
+  <div class="pc-theme-scroll">
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Interface</h3>
+          <p>These colors apply to every Phase Clock window on this client.</p>
+        </div>
+      </header>
+      <div class="pc-color-grid">
+        <label class="pc-color-field">
+          <span>Window background</span>
+          <input type="color" data-theme-color="background" value="{{theme.background}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Panels</span>
+          <input type="color" data-theme-color="panel" value="{{theme.panel}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Text</span>
+          <input type="color" data-theme-color="text" value="{{theme.text}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Muted text</span>
+          <input type="color" data-theme-color="muted" value="{{theme.muted}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Accent</span>
+          <input type="color" data-theme-color="accent" value="{{theme.accent}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Borders</span>
+          <input type="color" data-theme-color="border" value="{{theme.border}}">
+        </label>
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Clock</h3>
+          <p>The clock face is layered: phase wedges, a dark outer rim, a solid inner half-disc, then the pointer.</p>
+        </div>
+      </header>
+      <div class="pc-color-grid">
+        <label class="pc-color-field">
+          <span>Clock face</span>
+          <input type="color" data-theme-color="clockFace" value="{{theme.clockFace}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Clock rim</span>
+          <input type="color" data-theme-color="clockRim" value="{{theme.clockRim}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Inner half-disc</span>
+          <input type="color" data-theme-color="innerFace" value="{{theme.innerFace}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Pointer</span>
+          <input type="color" data-theme-color="pointer" value="{{theme.pointer}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Moon shadow</span>
+          <input type="color" data-theme-color="moonShadow" value="{{theme.moonShadow}}">
+        </label>
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Phase palette</h3>
+          <p>Fallback colors for new phases and any phase that has no explicit color of its own.</p>
+        </div>
+      </header>
+      <div class="pc-phase-palette">
+        {{#each phasePalette}}
+          <label class="pc-color-field pc-palette-color">
+            <span>{{index}}</span>
+            <input type="color" data-theme-phase-color value="{{color}}">
+          </label>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Typography</h3>
+          <p>Use any font family available to your browser. The values are normal CSS font stacks.</p>
+        </div>
+      </header>
+      <div class="pc-settings-grid pc-two-column">
+        <label class="pc-field">
+          <span>Body font</span>
+          <input type="text" data-theme-text="fontPrimary" value="{{theme.fontPrimary}}"
+                 placeholder="Signika, sans-serif">
+        </label>
+        <label class="pc-field">
+          <span>Heading font</span>
+          <input type="text" data-theme-text="fontHeading" value="{{theme.fontHeading}}"
+                 placeholder="Modesto Condensed, Signika, serif">
+        </label>
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Shape and transparency</h3>
+          <p>Fine-tune how solid the module windows feel.</p>
+        </div>
+      </header>
+      <div class="pc-theme-ranges">
+        <label class="pc-range-field">
+          <span>Panel opacity <output>{{theme.panelOpacity}}</output></span>
+          <input type="range" data-theme-number="panelOpacity" min="0.15" max="1" step="0.01"
+                 value="{{theme.panelOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Backdrop blur <output>{{theme.blur}}</output></span>
+          <input type="range" data-theme-number="blur" min="0" max="30" step="1" value="{{theme.blur}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Corner radius <output>{{theme.radius}}</output></span>
+          <input type="range" data-theme-number="radius" min="0" max="30" step="1" value="{{theme.radius}}">
+        </label>
+      </div>
+    </section>
+  </div>
+
+  <footer class="pc-theme-footer">
+    <button type="button" class="pc-secondary" data-action="resetTheme">
+      <i class="fa-solid fa-rotate-left"></i> Reset to default
+    </button>
+    <button type="submit" class="pc-primary">
+      <i class="fa-solid fa-floppy-disk"></i> Save theme
+    </button>
+  </footer>
+</form>

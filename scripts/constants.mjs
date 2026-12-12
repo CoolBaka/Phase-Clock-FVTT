@@ -1,0 +1,212 @@
+/**
+ * Static defaults for the Phase Clock module.
+ *
+ * Anything stored in a world setting is plain JSON so it can survive a
+ * world export/import without custom document classes.
+ */
+
+export const MODULE_ID = "phase-clock";
+export const SOCKET_CHANNEL = `module.${MODULE_ID}`;
+
+export const SETTINGS = Object.freeze({
+  CALENDAR: "calendar",
+  SPECIAL_DAYS: "specialDays",
+  EVENTS: "events",
+  STATE: "state",
+  THEME: "theme"
+});
+
+export const PHASE_PALETTE = Object.freeze([
+  "#d9a441",
+  "#e6c96a",
+  "#d97a3c",
+  "#91628f",
+  "#3f4f73",
+  "#c94f6d",
+  "#4f7a6a",
+  "#8b4a3d"
+]);
+
+export const MOON_PHASE_NAMES = Object.freeze([
+  "New Moon",
+  "Waxing Crescent",
+  "First Quarter",
+  "Waxing Gibbous",
+  "Full Moon",
+  "Waning Gibbous",
+  "Last Quarter",
+  "Waning Crescent"
+]);
+
+const DEFAULT_PHASES = [
+  { id: "morning", name: "Morning", length: 1, color: PHASE_PALETTE[0] },
+  { id: "day", name: "Day", length: 1, color: PHASE_PALETTE[1] },
+  { id: "afternoon", name: "Afternoon", length: 1, color: PHASE_PALETTE[2] },
+  { id: "evening", name: "Evening", length: 1, color: PHASE_PALETTE[3] },
+  { id: "night", name: "Night", length: 1, color: PHASE_PALETTE[4] }
+];
+
+const HOLIDAY_PHASES = [
+  { id: "morning", name: "Morning", length: 1, color: "#d9a441" },
+  { id: "festival", name: "Festival", length: 2, color: "#c94f6d" },
+  { id: "evening", name: "Evening", length: 1, color: "#91628f" },
+  { id: "night", name: "Night", length: 1, color: "#3f4f73" }
+];
+
+const copy = value => JSON.parse(JSON.stringify(value));
+
+/**
+ * The default calendar is deliberately close to the real-world Gregorian
+ * calendar so the shipped American holidays fall on recognizable dates.
+ * Each month is fixed-length; the Calendar Settings UI can change every
+ * value below.
+ */
+export const DEFAULT_CALENDAR = Object.freeze({
+  id: "common-calendar",
+  name: "The Common Calendar",
+  startYear: 2026,
+  weekdayOffset: 4, // January 1st, 2026 is a Thursday in a Sunday-first week.
+  weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  months: [
+    { name: "January", abbr: "Jan", days: 31 },
+    { name: "February", abbr: "Feb", days: 28 },
+    { name: "March", abbr: "Mar", days: 31 },
+    { name: "April", abbr: "Apr", days: 30 },
+    { name: "May", abbr: "May", days: 31 },
+    { name: "June", abbr: "Jun", days: 30 },
+    { name: "July", abbr: "Jul", days: 31 },
+    { name: "August", abbr: "Aug", days: 31 },
+    { name: "September", abbr: "Sep", days: 30 },
+    { name: "October", abbr: "Oct", days: 31 },
+    { name: "November", abbr: "Nov", days: 30 },
+    { name: "December", abbr: "Dec", days: 31 }
+  ],
+  phases: DEFAULT_PHASES,
+  moons: [
+    {
+      id: "luna",
+      name: "Luna",
+      color: "#e9e2c8",
+      cycleDays: 29.5,
+      offset: 0.18
+    }
+  ]
+});
+
+export const DEFAULT_SPECIAL_DAYS = Object.freeze([
+  {
+    id: "holiday-new-year",
+    name: "New Year's Day",
+    month: 0,
+    day: 0,
+    repeatYearly: true,
+    phases: copy(HOLIDAY_PHASES)
+  },
+  {
+    id: "holiday-juneteenth",
+    name: "Juneteenth",
+    month: 5,
+    day: 18,
+    repeatYearly: true,
+    phases: copy(HOLIDAY_PHASES)
+  },
+  {
+    id: "holiday-independence",
+    name: "Independence Day",
+    month: 6,
+    day: 3,
+    repeatYearly: true,
+    phases: copy(HOLIDAY_PHASES)
+  },
+  {
+    id: "holiday-halloween",
+    name: "Halloween",
+    month: 9,
+    day: 30,
+    repeatYearly: true,
+    phases: copy(HOLIDAY_PHASES)
+  },
+  {
+    id: "holiday-veterans",
+    name: "Veterans Day",
+    month: 10,
+    day: 10,
+    repeatYearly: true,
+    phases: copy(HOLIDAY_PHASES)
+  },
+  {
+    id: "holiday-christmas",
+    name: "Christmas Day",
+    month: 11,
+    day: 24,
+    repeatYearly: true,
+    phases: copy(HOLIDAY_PHASES)
+  }
+]);
+
+export const DEFAULT_STATE = Object.freeze({
+  day: 0,
+  phase: 0
+});
+
+export const DEFAULT_THEME = Object.freeze({
+  background: "#141414",
+  panel: "#242424",
+  text: "#f3efe2",
+  muted: "#a8a18f",
+  accent: "#ee9b3a",
+  border: "#6e5940",
+  clockFace: "#191919",
+  clockRim: "#0b0a08",
+  innerFace: "#242424",
+  pointer: "#ee9b3a",
+  moonShadow: "#11100e",
+  panelOpacity: 0.96,
+  blur: 6,
+  radius: 10,
+  fontPrimary: "Signika, sans-serif",
+  fontHeading: "Modesto Condensed, Signika, serif",
+  phaseColors: [...PHASE_PALETTE]
+});
+
+export const DEFAULT_EVENT = Object.freeze({
+  description: "",
+  phases: [],
+  alarm: false,
+  repeat: { type: "none", interval: 1 }
+});
+
+export const EVENT_REPEAT_TYPES = Object.freeze([
+  { value: "none", label: "Once" },
+  { value: "days", label: "Every X days" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+  { value: "yearly", label: "Yearly" }
+]);
+
+export const CALENDAR_COPY_ERROR =
+  "The supplied calendar data was invalid. Check month lengths, weekday names, phases, and moon cycles.";
+
+export function defaultCalendar() {
+  return copy(DEFAULT_CALENDAR);
+}
+
+export function defaultSpecialDays() {
+  return copy(DEFAULT_SPECIAL_DAYS);
+}
+
+export function defaultState() {
+  return { ...DEFAULT_STATE };
+}
+
+export function defaultTheme() {
+  return copy(DEFAULT_THEME);
+}
+
+export function defaultEvents() {
+  return [];
+}
+
+export function holidayPhases() {
+  return copy(HOLIDAY_PHASES);
+}
