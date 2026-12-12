@@ -688,6 +688,12 @@ body.pc-hud-dragging {
     var(--pc-row-bg);
 }
 
+.pc-calendar-day.weekly-schedule:not(.special) {
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--pc-muted) 9%, transparent), transparent 62%),
+    var(--pc-row-bg);
+}
+
 .pc-calendar-day.current {
   border-color: color-mix(in srgb, var(--pc-accent) 55%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc-accent) 22%, transparent);
@@ -787,6 +793,12 @@ body.pc-hud-dragging {
   color: color-mix(in srgb, var(--pc-text) 72%, var(--pc-accent));
 }
 
+.pc-day-marker-weekly {
+  border-color: color-mix(in srgb, var(--pc-border) 52%, transparent);
+  background: color-mix(in srgb, var(--pc-muted) 12%, transparent);
+  color: color-mix(in srgb, var(--pc-muted) 86%, var(--pc-accent));
+}
+
 .pc-day-current-marker {
   position: absolute;
   right: 3px;
@@ -829,6 +841,11 @@ body.pc-hud-dragging {
 .pc-legend-special {
   color: var(--pc-accent);
   font-size: 8px !important;
+}
+
+.pc-legend-weekly {
+  color: color-mix(in srgb, var(--pc-muted) 82%, var(--pc-accent));
+  font-size: 9px !important;
 }
 
 .pc-calendar-rail {
@@ -983,6 +1000,54 @@ body.pc-hud-dragging {
   color: var(--pc-accent);
 }
 
+.pc-day-schedule {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 30%, transparent);
+  border-radius: 5px;
+  background: var(--pc-row-bg);
+  color: var(--pc-muted);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.pc-day-schedule i {
+  color: var(--pc-muted);
+}
+
+.pc-day-schedule.weekday {
+  border-color: color-mix(in srgb, var(--pc-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--pc-accent) 7%, var(--pc-row-bg));
+}
+
+.pc-day-schedule.weekday i {
+  color: var(--pc-accent);
+}
+
+.pc-day-schedule.special {
+  border-color: color-mix(in srgb, var(--pc-accent) 40%, transparent);
+}
+
+.pc-day-schedule.special i {
+  color: var(--pc-accent);
+}
+
+.pc-day-schedule-tag {
+  margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pc-muted) 12%, transparent);
+  color: color-mix(in srgb, var(--pc-muted) 88%, var(--pc-text));
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .pc-switch {
   display: flex;
   align-items: center;
@@ -1134,7 +1199,8 @@ body.pc-hud-dragging {
   gap: 4px;
 }
 
-.pc-special-settings .pc-phase-row {
+.pc-special-settings .pc-phase-row,
+.pc-weekday-row .pc-weekday-phase-editor .pc-phase-row {
   display: grid;
   grid-template-columns: minmax(76px, 1fr) 45px 27px repeat(3, 23px);
   gap: 3px;
@@ -1142,12 +1208,15 @@ body.pc-hud-dragging {
 }
 
 .pc-special-settings .pc-phase-row input[type="text"],
-.pc-special-settings .pc-phase-row input[type="number"] {
+.pc-special-settings .pc-phase-row input[type="number"],
+.pc-weekday-phase-editor .pc-phase-row input[type="text"],
+.pc-weekday-phase-editor .pc-phase-row input[type="number"] {
   padding: 4px 5px;
   font-size: 10.5px;
 }
 
-.pc-special-settings .pc-phase-row input[type="color"] {
+.pc-special-settings .pc-phase-row input[type="color"],
+.pc-weekday-phase-editor .pc-phase-row input[type="color"] {
   height: 24px;
   min-width: 24px;
   padding: 1px;
@@ -1587,8 +1656,34 @@ body.pc-hud-dragging {
   font-size: 12px;
 }
 
+.pc-weekday-columns {
+  grid-template-columns: minmax(0, 1fr) 80px 83px;
+}
+
 .pc-weekday-row {
-  grid-template-columns: minmax(0, 1fr) 83px;
+  grid-template-columns: minmax(0, 1fr) 80px 83px;
+}
+
+.pc-weekday-custom {
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.pc-weekday-phase-editor {
+  grid-column: 1 / -1;
+  margin: 4px 0 4px;
+  padding: 9px 0 2px 11px;
+  border-left: 2px solid color-mix(in srgb, var(--pc-accent) 50%, transparent);
+}
+
+.pc-weekday-phase-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.pc-weekday-phase-buttons .pc-small-button {
+  min-width: 0;
 }
 
 .pc-settings-rows .pc-phase-row {

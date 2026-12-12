@@ -7,6 +7,7 @@ import {
   formatDateShort,
   formatDateLong,
   getPhaseLayout,
+  getPhaseSchedule,
   stepState,
   normalizeSpecialDays,
   normalizeCalendar,
@@ -153,6 +154,93 @@ test("phases can be weighted differently", () => {
   const layout = getPhaseLayout(custom, [], 0);
   assert.ok(Math.abs((layout.entries[0].end - layout.entries[0].start) - (2 / 3)) < 1e-9);
   assert.ok(Math.abs((layout.entries[1].end - layout.entries[1].start) - (1 / 3)) < 1e-9);
+});
+
+test("weekly weekday phases replace ordinary phases without making a day special", () => {
+  const sundayPhases = [
+    { id: "late-morning", name: "Late Morning", length: 1, color: "#d9a441" },
+    { id: "day-off", name: "Day Off", length: 2, color: "#c94f6d" },
+    { id: "evening", name: "Evening", length: 1, color: "#91628f" },
+    { id: "night", name: "Night", length: 1, color: "#3f4f73" }
+  ];
+  const weekly = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    weekdays: ["Sunday", "Monday", "Tuesday"],
+    weekdayPhases: [sundayPhases, null, []]
+  });
+
+  assert.equal(weekly.weekdayPhases.length, 3);
+  assert.equal(weekly.weekdayPhases[1], null);
+  assert.equal(weekly.weekdayPhases[2], null);
+
+  // Absolute day 2 is the first Sunday with the default weekday offset.
+  const sunday = getPhaseSchedule(weekly, [], 2);
+  assert.equal(sunday.source, "weekday");
+  assert.equal(sunday.special, null);
+  assert.deepEqual(sunday.phases.map(phase => phase.name), ["Late Morning", "Day Off", "Evening", "Night"]);
+
+  const monday = getPhaseSchedule(weekly, [], 3);
+  assert.equal(monday.source, "default");
+  assert.deepEqual(monday.phases.map(phase => phase.name), ["Morning", "Day", "Afternoon", "Evening", "Night"]);
+
+  const sundayLayout = getPhaseLayout(weekly, [], 2);
+  assert.equal(sundayLayout.phases.length, 4);
+  assert.ok(Math.abs(sundayLayout.entries[1].end - sundayLayout.entries[1].start - 0.4) < 1e-9);
+});
+
+test("special days override weekly weekday phases", () => {
+  const weekly = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    weekdays: ["Sunday", "Monday", "Tuesday"],
+    weekdayPhases: [
+      [
+        { id: "late-morning", name: "Late Morning", length: 1 },
+        { id: "day-off", name: "Day Off", length: 2 },
+        { id: "evening", name: "Evening", length: 1 },
+        { id: "night", name: "Night", length: 1 }
+      ],
+      null,
+      null
+    ]
+  });
+  const sundayDate = dateFromAbsolute(weekly, 2);
+  const special = normalizeSpecialDays([{
+    id: "festival",
+    name: "Festival",
+    month: sundayDate.month,
+    day: sundayDate.day,
+    repeatYearly: true,
+    phases: [
+      { id: "morning", name: "Morning", length: 1 },
+      { id: "festival", name: "Festival", length: 1 }
+    ]
+  }], weekly)[0];
+
+  const layout = getPhaseLayout(weekly, [special], 2);
+  assert.equal(layout.source, "special");
+  assert.equal(layout.special.name, "Festival");
+  assert.deepEqual(layout.phases.map(phase => phase.name), ["Morning", "Festival"]);
+});
+
+test("stepping uses each day's own weekly phase count", () => {
+  const weekly = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    weekdays: ["Sunday", "Monday", "Tuesday"],
+    weekdayPhases: [
+      [
+        { id: "late-morning", name: "Late Morning", length: 1 },
+        { id: "day-off", name: "Day Off", length: 2 },
+        { id: "evening", name: "Evening", length: 1 },
+        { id: "night", name: "Night", length: 1 }
+      ],
+      null,
+      null
+    ]
+  });
+
+  assert.deepEqual(stepState(weekly, [], { day: 1, phase: 4 }, 1), { day: 2, phase: 0 });
+  assert.deepEqual(stepState(weekly, [], { day: 2, phase: 3 }, 1), { day: 3, phase: 0 });
+  assert.deepEqual(stepState(weekly, [], { day: 2, phase: 0 }, -1), { day: 1, phase: 4 });
 });
 
 test("stepping forward and backward crosses phase and day boundaries", () => {

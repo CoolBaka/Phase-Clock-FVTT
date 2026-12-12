@@ -164,16 +164,23 @@
       <header class="pc-settings-section-header">
         <div>
           <h3>Days of the week</h3>
-          <p>The number of days below is the week length. Drag the arrows to reorder them.</p>
+          <p>The number of days below is the week length. Each weekday uses the default phases unless you enable its own weekly sequence. Weekly sequences remain ordinary days; special days still override them.</p>
         </div>
         <button type="button" class="pc-small-button" data-action="addWeekday">
           <i class="fa-solid fa-plus"></i> Add weekday
         </button>
       </header>
+      <div class="pc-settings-column-headings pc-weekday-columns">
+        <span>Day name</span><span>Weekly phases</span><span></span>
+      </div>
       <div class="pc-settings-rows pc-weekday-rows" data-weekday-rows>
         {{#each weekdays}}
-          <div class="pc-settings-row pc-weekday-row">
-            <input type="text" data-weekday-name value="{{this}}" aria-label="Weekday name" placeholder="Weekday name">
+          <div class="pc-settings-row pc-weekday-row" data-weekday-row>
+            <input type="text" data-weekday-name value="{{name}}" aria-label="Weekday name" placeholder="Weekday name">
+            <label class="pc-check pc-weekday-custom" data-tooltip="Use a separate phase sequence for this weekday">
+              <input type="checkbox" data-weekday-custom {{#if custom}}checked{{/if}}>
+              <span>Custom</span>
+            </label>
             <span class="pc-row-actions">
               <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="-1"
                       data-tooltip="Move weekday up" aria-label="Move weekday up">
@@ -188,6 +195,69 @@
                 <i class="fa-solid fa-trash"></i>
               </button>
             </span>
+
+            <div class="pc-weekday-phase-editor" data-weekday-phase-editor {{#unless custom}}hidden{{/unless}}>
+              <div class="pc-phase-editor-heading">
+                <span>Phases for {{name}}</span>
+                <span class="pc-muted">Ordinary day · special days override</span>
+              </div>
+              <div class="pc-phase-rows" data-weekday-phase-rows>
+                {{#each phases}}
+                  <div class="pc-phase-row">
+                    <input type="hidden" data-phase-id value="{{id}}">
+                    <input type="text" data-phase-name value="{{name}}" aria-label="Phase name"
+                           placeholder="Phase name">
+                    <input type="number" data-phase-length value="{{length}}" min="0.1" step="0.1"
+                           aria-label="Phase length" title="Relative phase length">
+                    <input type="color" data-phase-color value="{{color}}" aria-label="Phase color"
+                           title="Phase color">
+                    <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase"
+                            data-direction="-1" data-tooltip="Move phase up" aria-label="Move phase up">
+                      <i class="fa-solid fa-arrow-up"></i>
+                    </button>
+                    <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase"
+                            data-direction="1" data-tooltip="Move phase down" aria-label="Move phase down">
+                      <i class="fa-solid fa-arrow-down"></i>
+                    </button>
+                    <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
+                            data-tooltip="Remove phase" aria-label="Remove phase">
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
+                {{/each}}
+              </div>
+
+              <template data-weekday-phase-template>
+                <div class="pc-phase-row">
+                  <input type="hidden" data-phase-id value="">
+                  <input type="text" data-phase-name value="Phase" aria-label="Phase name" placeholder="Phase name">
+                  <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+                         aria-label="Phase length" title="Relative phase length">
+                  <input type="color" data-phase-color value="#d9a441" aria-label="Phase color" title="Phase color">
+                  <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase"
+                          data-direction="-1" data-tooltip="Move phase up" aria-label="Move phase up">
+                    <i class="fa-solid fa-arrow-up"></i>
+                  </button>
+                  <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase"
+                          data-direction="1" data-tooltip="Move phase down" aria-label="Move phase down">
+                    <i class="fa-solid fa-arrow-down"></i>
+                  </button>
+                  <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
+                          data-tooltip="Remove phase" aria-label="Remove phase">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </template>
+
+              <div class="pc-weekday-phase-buttons">
+                <button type="button" class="pc-small-button" data-action="addWeekdayPhase">
+                  <i class="fa-solid fa-plus"></i> Add phase
+                </button>
+                <button type="button" class="pc-small-button" data-action="copyWeekdayPhases">
+                  <i class="fa-solid fa-copy"></i> Copy default phases
+                </button>
+              </div>
+            </div>
           </div>
         {{/each}}
       </div>
@@ -307,8 +377,12 @@
     </template>
 
     <template data-weekday-template>
-      <div class="pc-settings-row pc-weekday-row">
+      <div class="pc-settings-row pc-weekday-row" data-weekday-row>
         <input type="text" data-weekday-name value="Day" aria-label="Weekday name" placeholder="Weekday name">
+        <label class="pc-check pc-weekday-custom" data-tooltip="Use a separate phase sequence for this weekday">
+          <input type="checkbox" data-weekday-custom>
+          <span>Custom</span>
+        </label>
         <span class="pc-row-actions">
           <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="-1"
                   data-tooltip="Move weekday up" aria-label="Move weekday up"><i class="fa-solid fa-arrow-up"></i></button>
@@ -317,6 +391,83 @@
           <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekday"
                   data-tooltip="Remove weekday" aria-label="Remove weekday"><i class="fa-solid fa-trash"></i></button>
         </span>
+
+        <div class="pc-weekday-phase-editor" data-weekday-phase-editor hidden>
+          <div class="pc-phase-editor-heading">
+            <span>Phases for this day</span>
+            <span class="pc-muted">Ordinary day · special days override</span>
+          </div>
+          <div class="pc-phase-rows" data-weekday-phase-rows>
+            <div class="pc-phase-row">
+              <input type="hidden" data-phase-id value="morning">
+              <input type="text" data-phase-name value="Morning" aria-label="Phase name" placeholder="Phase name">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
+              <input type="color" data-phase-color value="#d9a441" aria-label="Phase color">
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
+                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
+                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+              <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
+                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            <div class="pc-phase-row">
+              <input type="hidden" data-phase-id value="day">
+              <input type="text" data-phase-name value="Day" aria-label="Phase name" placeholder="Phase name">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
+              <input type="color" data-phase-color value="#e6c96a" aria-label="Phase color">
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
+                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
+                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+              <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
+                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            <div class="pc-phase-row">
+              <input type="hidden" data-phase-id value="afternoon">
+              <input type="text" data-phase-name value="Afternoon" aria-label="Phase name" placeholder="Phase name">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
+              <input type="color" data-phase-color value="#d97a3c" aria-label="Phase color">
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
+                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
+                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+              <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
+                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            <div class="pc-phase-row">
+              <input type="hidden" data-phase-id value="evening">
+              <input type="text" data-phase-name value="Evening" aria-label="Phase name" placeholder="Phase name">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
+              <input type="color" data-phase-color value="#91628f" aria-label="Phase color">
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
+                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
+                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+              <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
+                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            <div class="pc-phase-row">
+              <input type="hidden" data-phase-id value="night">
+              <input type="text" data-phase-name value="Night" aria-label="Phase name" placeholder="Phase name">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
+              <input type="color" data-phase-color value="#3f4f73" aria-label="Phase color">
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
+                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+              <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
+                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+              <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
+                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>
+          <div class="pc-weekday-phase-buttons">
+            <button type="button" class="pc-small-button" data-action="addWeekdayPhase">
+              <i class="fa-solid fa-plus"></i> Add phase
+            </button>
+            <button type="button" class="pc-small-button" data-action="copyWeekdayPhases">
+              <i class="fa-solid fa-copy"></i> Copy default phases
+            </button>
+          </div>
+        </div>
       </div>
     </template>
 
@@ -348,6 +499,21 @@
           <button type="button" class="pc-mini-button pc-danger" data-action="removeMoon"
                   data-tooltip="Remove moon" aria-label="Remove moon"><i class="fa-solid fa-trash"></i></button>
         </span>
+      </div>
+    </template>
+
+    <template data-global-weekday-phase-template>
+      <div class="pc-phase-row">
+        <input type="hidden" data-phase-id value="">
+        <input type="text" data-phase-name value="Phase" aria-label="Phase name" placeholder="Phase name">
+        <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
+        <input type="color" data-phase-color value="#d9a441" aria-label="Phase color">
+        <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
+                data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+        <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
+                data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+        <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
+                data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
       </div>
     </template>
   </div>

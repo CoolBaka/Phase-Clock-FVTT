@@ -98,6 +98,9 @@ export const DEFAULT_CALENDAR = Object.freeze({
   ],
   seasons: DEFAULT_SEASONS,
   phases: DEFAULT_PHASES,
+  // Optional per-weekday phase sequences aligned with `weekdays`. A null entry
+  // keeps the ordinary calendar phases for that weekday.
+  weekdayPhases: [null, null, null, null, null, null, null],
   moons: [
     {
       id: "luna",

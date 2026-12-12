@@ -16,10 +16,13 @@ modules and systems.
   - Any number of seasons, each with a name, icon, and color.
   - Any number of weekdays, in any order.
   - Any number of day phases, with editable order, relative length, and color.
+  - An optional phase sequence for any weekday, so school days, weekends, and other
+    weekly routines can use different phases while still counting as ordinary days.
   - Any number of moons, with a name, color, cycle length, and starting offset.
 - Special days with their own phase sequence. The module ships with fixed-date
   American holidays (New Year's Day, Juneteenth, Independence Day, Halloween,
-  Veterans Day, and Christmas), and every one can be removed or edited.
+  Veterans Day, and Christmas), and every one can be removed or edited. Special days
+  override any weekly sequence.
 - Calendar events with:
   - Multiple selected phases.
   - Optional chat alarms.
@@ -59,6 +62,8 @@ The module manifest is at the repository root.
 - Click the date inside the clock to open the calendar.
 - Days use compact 58 × 50 px tiles with a subtle, themeable border. Special days show
   a star marker; each event on a day shows a calendar icon, with hover details.
+- Weekdays with their own phase sequence are tinted and marked as a weekly schedule.
+  They remain ordinary days, so they do not get the special-day star.
 - Each day tile shows its moon phases as small icons beside the day number. The first
   moon is on the right; additional moons stack to its left. Hover an icon for the moon
   name, phase name, and illumination percentage.
@@ -85,6 +90,8 @@ The module manifest is at the repository root.
 - The calendar opens at its normal size. Opening the Note panel expands the window to
   the right instead of compressing the calendar grid.
 - In a day menu, the GM can:
+  - See whether the day uses the default phases, its weekday's weekly sequence, or a
+    special day.
   - Mark the day as special and edit its phases.
   - Create or edit events, choose phases, enable alarms, and configure repetition.
   - Delete events or remove a special day.
@@ -98,6 +105,13 @@ Open **Setup** from the calendar rail, or go to **Game Settings → Phase Clock*
 The settings window controls the calendar name, start year, weekday offset, seasons
 (names, icons, and colors), months (names, abbreviations, day counts, and assigned
 season), weekdays, default phases, and moons. It also contains a current-time setter.
+
+Each weekday can use the default day phases or enable **Custom** weekly phases. A weekly
+sequence has its own ordered phase list, lengths, and colors. Weekly sequences do not
+make a date special: the date keeps ordinary-day behavior and no special-day star is
+shown. If a date is also a special day, the special day's phases take precedence for
+that date. This is useful for school schedules, where most days might be
+morning-school-afternoon-night while weekends use a longer day-off sequence.
 
 Season icons use Font Awesome classes such as `fa-solid fa-leaf`. If an icon class is
 invalid, the module falls back to a leaf icon. Removing a season clears that assignment
@@ -145,8 +159,9 @@ game.phaseClock.getCurrentDate();
 // {
 //   year, month, day, monthIndex, dayIndex, weekdayIndex, weekdayName,
 //   weekdayAbbr, monthName, monthAbbr, monthDays, absoluteDay, dateLabel,
-//   dateLong, dayPhaseCount
+//   dateLong, dayPhaseCount, schedule, weeklySchedule
 // }
+// schedule is "default", "weekday", or "special".
 
 game.phaseClock.getCurrentPhase();
 // { id, name, length, color, index, active, width, date, dayPhases }
@@ -313,9 +328,11 @@ event dates using zero-based month/day indices. Public date and event methods us
 stores the id of its season, so renaming a season keeps existing assignments.
 
 Default phases are configured as ordinary calendar data, while a special day stores
-its own copy of the phase list. Events refer to phase **ids**, not positions, so
-reordering the phases of a day does not silently change which phase an existing event
-belongs to.
+its own copy of the phase list. `calendar.weekdayPhases` is an array aligned with
+`calendar.weekdays`; each entry is either `null` (use the default phases) or a complete
+phase list for that weekday. Weekly lists are still ordinary days. Events refer to
+phase **ids**, not positions, so reordering the phases of a day does not silently change
+which phase an existing event belongs to.
 
 ## Development
 
@@ -324,6 +341,7 @@ The module is plain JavaScript and has no build step.
 ```bash
 npm test         # pure calendar math tests
 npm run check    # syntax check the main scripts
+npm run package  # build dist/phase-clock.zip and dist/module.json for a release
 ```
 
 The test world used during development is not part of the repository.

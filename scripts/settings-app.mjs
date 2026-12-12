@@ -16,6 +16,31 @@ function makeRowFromTemplate(container, template) {
   return container.lastElementChild;
 }
 
+function readPhaseRows(container) {
+  if ( !container ) return [];
+  return Array.from(container.querySelectorAll(".pc-phase-row")).map((row, index) => ({
+    id: row.querySelector("[data-phase-id]")?.value?.trim() || "",
+    name: row.querySelector("[data-phase-name]")?.value?.trim() || `Phase ${index + 1}`,
+    length: Math.max(0.1, Number(row.querySelector("[data-phase-length]")?.value) || 1),
+    color: safeColor(row.querySelector("[data-phase-color]")?.value,
+      PHASE_PALETTE[index % PHASE_PALETTE.length])
+  }));
+}
+
+function replacePhaseRows(rows, sources, template) {
+  if ( !rows || !template ) return;
+  rows.replaceChildren();
+  for ( const source of sources ) {
+    const row = makeRowFromTemplate(rows, template);
+    if ( !row ) continue;
+    for ( const field of ["data-phase-id", "data-phase-name", "data-phase-length", "data-phase-color"] ) {
+      const input = row.querySelector(`[${field}]`);
+      const sourceInput = source.querySelector(`[${field}]`);
+      if ( input && sourceInput ) input.value = sourceInput.value;
+    }
+  }
+}
+
 /**
  * GM calendar setup. All editors are plain DOM rows, collected in their
  * current visual order when the form is submitted.
@@ -52,6 +77,10 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       addPhase: PhaseClockSettingsApp.#onAddPhase,
       removePhase: PhaseClockSettingsApp.#onRemovePhase,
       movePhase: PhaseClockSettingsApp.#onMovePhase,
+      addWeekdayPhase: PhaseClockSettingsApp.#onAddWeekdayPhase,
+      removeWeekdayPhase: PhaseClockSettingsApp.#onRemoveWeekdayPhase,
+      moveWeekdayPhase: PhaseClockSettingsApp.#onMoveWeekdayPhase,
+      copyWeekdayPhases: PhaseClockSettingsApp.#onCopyWeekdayPhases,
       addMoon: PhaseClockSettingsApp.#onAddMoon,
       removeMoon: PhaseClockSettingsApp.#onRemoveMoon,
       applyTime: PhaseClockSettingsApp.#onApplyTime
@@ -90,7 +119,15 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       calendarName: calendar.name,
       startYear: calendar.startYear,
       weekdayOffset: calendar.weekdayOffset,
-      weekdays: calendar.weekdays,
+      weekdays: calendar.weekdays.map((name, index) => {
+        const customPhases = calendar.weekdayPhases[index];
+        return {
+          name,
+          index,
+          custom: Boolean(customPhases),
+          phases: customPhases ?? calendar.phases
+        };
+      }),
       months: calendar.months.map((month, index) => ({
         ...month,
         index,
@@ -155,6 +192,14 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
         if ( preview ) preview.style.color = event.target.value;
       }
     });
+
+    const weekdayRows = this.element.querySelector("[data-weekday-rows]");
+    weekdayRows?.addEventListener("change", event => {
+      if ( !event.target.matches("[data-weekday-custom]") ) return;
+      const row = event.target.closest(".pc-weekday-row");
+      const editor = row?.querySelector("[data-weekday-phase-editor]");
+      editor?.toggleAttribute("hidden", !event.target.checked);
+    });
   }
 
   #syncMonthSeasonOptions() {
@@ -191,6 +236,12 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     else if ( kind === "weekday" ) {
       const count = container.querySelectorAll(".pc-settings-row").length;
       row.querySelector("[data-weekday-name]").value = `Day ${count}`;
+      const editor = row.querySelector("[data-weekday-phase-editor]");
+      replacePhaseRows(
+        editor?.querySelector("[data-weekday-phase-rows]"),
+        Array.from(this.element.querySelectorAll("[data-phase-rows] .pc-phase-row")),
+        this.element.querySelector("[data-global-weekday-phase-template]")
+      );
     }
     else if ( kind === "phase" ) {
       const count = container.querySelectorAll(".pc-settings-row").length;
@@ -229,6 +280,56 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
 
   static #onAddPhase() {
     this.#addRow("phase");
+  }
+
+  static #onAddWeekdayPhase(event, target) {
+    const editor = target.closest("[data-weekday-phase-editor]");
+    const container = editor?.querySelector("[data-weekday-phase-rows]");
+    const template = editor?.querySelector("[data-weekday-phase-template]")
+      ?? this.element.querySelector("[data-global-weekday-phase-template]");
+    const row = makeRowFromTemplate(container, template);
+    if ( !row ) return;
+    const count = container.querySelectorAll(".pc-phase-row").length;
+    const theme = phaseClockEngine.theme;
+    row.querySelector("[data-phase-name]").value = `Phase ${count}`;
+    row.querySelector("[data-phase-color]").value = safeColor(
+      theme.phaseColors[(count - 1) % theme.phaseColors.length],
+      PHASE_PALETTE[(count - 1) % PHASE_PALETTE.length]
+    );
+    row.scrollIntoView({ block: "nearest" });
+  }
+
+  static #onRemoveWeekdayPhase(event, target) {
+    const editor = target.closest("[data-weekday-phase-editor]");
+    const rows = editor?.querySelector("[data-weekday-phase-rows]");
+    if ( !rows ) return;
+    if ( rows.querySelectorAll(".pc-phase-row").length <= 1 ) {
+      ui.notifications.warn("A weekly schedule needs at least one phase.");
+      return;
+    }
+    target.closest(".pc-phase-row")?.remove();
+  }
+
+  static #onMoveWeekdayPhase(event, target) {
+    const row = target.closest(".pc-phase-row");
+    if ( !row ) return;
+    const direction = Number(target.dataset.direction) || 0;
+    if ( direction < 0 && row.previousElementSibling ) {
+      row.parentElement.insertBefore(row, row.previousElementSibling);
+    }
+    else if ( direction > 0 && row.nextElementSibling ) {
+      row.parentElement.insertBefore(row.nextElementSibling, row);
+    }
+  }
+
+  static #onCopyWeekdayPhases(event, target) {
+    const editor = target.closest("[data-weekday-phase-editor]");
+    const form = target.closest("[data-settings-form]");
+    const rows = editor?.querySelector("[data-weekday-phase-rows]");
+    const template = editor?.querySelector("[data-weekday-phase-template]")
+      ?? this.element.querySelector("[data-global-weekday-phase-template]");
+    if ( !rows || !template || !form ) return;
+    replacePhaseRows(rows, Array.from(form.querySelectorAll("[data-phase-rows] .pc-phase-row")), template);
   }
 
   static #onAddMoon() {
@@ -336,15 +437,13 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       color: safeColor(row.querySelector("[data-season-color]")?.value,
         SEASON_PALETTE[index % SEASON_PALETTE.length])
     }));
-    const weekdays = Array.from(form.querySelectorAll("[data-weekday-rows] .pc-settings-row")).map((row, index) =>
+    const weekdays = Array.from(form.querySelectorAll("[data-weekday-rows] .pc-weekday-row")).map((row, index) =>
       row.querySelector("[data-weekday-name]")?.value?.trim() || `Day ${index + 1}`);
-    const phases = Array.from(form.querySelectorAll("[data-phase-rows] .pc-settings-row")).map((row, index) => ({
-      id: row.querySelector("[data-phase-id]")?.value?.trim() || "",
-      name: row.querySelector("[data-phase-name]")?.value?.trim() || `Phase ${index + 1}`,
-      length: Math.max(0.1, Number(row.querySelector("[data-phase-length]")?.value) || 1),
-      color: safeColor(row.querySelector("[data-phase-color]")?.value,
-        PHASE_PALETTE[index % PHASE_PALETTE.length])
-    }));
+    const phases = readPhaseRows(form.querySelector("[data-phase-rows]"));
+    const weekdayPhases = Array.from(form.querySelectorAll("[data-weekday-rows] .pc-weekday-row")).map(row => {
+      if ( row.querySelector("[data-weekday-custom]")?.checked !== true ) return null;
+      return readPhaseRows(row.querySelector("[data-weekday-phase-rows]"));
+    });
     const moons = Array.from(form.querySelectorAll("[data-moon-rows] .pc-settings-row")).map((row, index) => ({
       id: row.querySelector("[data-moon-id]")?.value?.trim() || "",
       name: row.querySelector("[data-moon-name]")?.value?.trim() || `Moon ${index + 1}`,
@@ -362,6 +461,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       months,
       seasons,
       phases,
+      weekdayPhases,
       moons
     };
   }

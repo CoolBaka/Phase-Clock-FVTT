@@ -10,6 +10,7 @@ import {
   getEventsForDate,
   getMoonView,
   getPhaseLayout,
+  getPhaseSchedule,
   getSeasonForMonth,
   getSpecialDayForDate,
   makeId,
@@ -131,7 +132,8 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const absoluteDay = firstOfMonth.absoluteDay + cellIndex - leadingDays;
       const cellDate = dateFromAbsolute(calendar, absoluteDay);
       const outside = cellDate.year !== this.#displayYear || cellDate.month !== this.#displayMonth;
-      const special = getSpecialDayForDate(calendar, specialDays, cellDate);
+      const schedule = getPhaseSchedule(calendar, specialDays, absoluteDay);
+      const special = schedule.special;
       const dayEvents = getEventsForDate(calendar, events, cellDate);
       const dayMoons = calendar.moons.map(moon => {
         const view = getMoonView(moon, absoluteDay, CALENDAR_MOON_DAY_FRACTION);
@@ -147,6 +149,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if ( absoluteDay === state.day ) classes.push("current");
       if ( absoluteDay === this.#selectedDay ) classes.push("selected");
       if ( special ) classes.push("special");
+      if ( schedule.source === "weekday" ) classes.push("weekly-schedule");
       if ( dayEvents.length ) classes.push("has-events");
 
       const cellEvents = dayEvents.map(event => {
@@ -169,11 +172,14 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         current: absoluteDay === state.day,
         specialName: special?.name ?? "",
         specialTooltip: special ? `Special day: ${special.name}` : "",
+        weeklySchedule: schedule.source === "weekday",
+        weeklyTooltip: schedule.source === "weekday" ? `${schedule.weekdayName} weekly schedule` : "",
         moons: dayMoons,
         events: cellEvents,
-        hasMarkers: Boolean(special) || cellEvents.length > 0,
+        hasMarkers: Boolean(special) || schedule.source === "weekday" || cellEvents.length > 0,
         title: [
           formatDateLong(calendar, absoluteDay),
+          schedule.source === "weekday" ? `${schedule.weekdayName} weekly schedule` : "",
           special ? `Special: ${special.name}` : "",
           dayEvents.length ? `${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}` : ""
         ].filter(Boolean).join(" · ")
@@ -195,6 +201,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       todayLabel: snapshot.dateLabel,
       todayLong: snapshot.dateLong,
       hasMoons: calendar.moons.length > 0,
+      hasWeeklySchedules: calendar.weekdayPhases.some(Boolean),
       isGM: game.user.isGM,
       hasSelection: this.#selectedDay !== null,
       noteDisabled: this.#selectedDay === null,
@@ -214,11 +221,26 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const layout = getPhaseLayout(calendar, specialDays, selectedAbs);
     const eventsForDay = getEventsForDate(calendar, events, selectedDate);
 
-    const specialPhases = (selectedSpecial?.phases?.length ? selectedSpecial.phases : calendar.phases)
-      .map((phase, index) => ({
-        ...phase,
-        color: safeColor(phase.color, PHASE_PALETTE[index % PHASE_PALETTE.length])
-      }));
+    const specialPhases = layout.phases.map((phase, index) => ({
+      ...phase,
+      color: safeColor(phase.color, PHASE_PALETTE[index % PHASE_PALETTE.length])
+    }));
+
+    const schedule = {
+      type: layout.source,
+      label: layout.source === "special"
+        ? `Special: ${layout.special?.name ?? "Day"}`
+        : layout.source === "weekday"
+          ? `${layout.weekdayName} weekly schedule`
+          : "Default day phases",
+      icon: layout.source === "special"
+        ? "fa-solid fa-star"
+        : layout.source === "weekday"
+          ? "fa-solid fa-calendar-week"
+          : "fa-solid fa-calendar-day",
+      ordinary: layout.source !== "special",
+      weekly: layout.source === "weekday"
+    };
 
     const draft = this.#eventDraft ? clone(this.#eventDraft) : null;
     const repeatable = Boolean(draft && draft.repeat?.type && draft.repeat.type !== "none");
@@ -242,6 +264,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         name: selectedSpecial?.name ?? "",
         repeatYearly: selectedSpecial ? selectedSpecial.repeatYearly !== false : true
       },
+      schedule,
       specialPhases,
       events: eventsForDay.map(event => {
         const displayName = getEventLabel(event);

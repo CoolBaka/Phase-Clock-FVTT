@@ -145,7 +145,9 @@ export class PhaseClockEngine {
       dayIndex: snapshot.date.day,
       dateLabel: snapshot.dateLabel,
       dateLong: snapshot.dateLong,
-      dayPhaseCount: snapshot.layout.phases.length
+      dayPhaseCount: snapshot.layout.phases.length,
+      schedule: snapshot.layout.source,
+      weeklySchedule: snapshot.layout.source === "weekday"
     };
   }
 

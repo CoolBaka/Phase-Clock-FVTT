@@ -168,6 +168,12 @@ export function normalizeCalendar(raw) {
     });
 
   const weekdayOffset = mod(asInteger(source.weekdayOffset, fallback.weekdayOffset), weekdays.length);
+  const phases = normalizePhases(source.phases, fallback.phases);
+  const rawWeekdayPhases = Array.isArray(source.weekdayPhases) ? source.weekdayPhases : [];
+  const weekdayPhases = weekdays.map((_, index) => {
+    const entry = rawWeekdayPhases[index];
+    return (Array.isArray(entry) && entry.length) ? normalizePhases(entry, phases) : null;
+  });
 
   return {
     id: String(source.id ?? "custom-calendar"),
@@ -177,7 +183,8 @@ export function normalizeCalendar(raw) {
     weekdays,
     months,
     seasons,
-    phases: normalizePhases(source.phases, fallback.phases),
+    phases,
+    weekdayPhases,
     moons
   };
 }
@@ -400,17 +407,50 @@ export function getSpecialDayForAbsolute(calendar, specialDays, absoluteDay) {
   return getSpecialDayForDate(calendar, specialDays, dateFromAbsolute(calendar, absoluteDay));
 }
 
+/**
+ * Resolve which phase sequence applies to a date.
+ *
+ * Precedence:
+ *   1. A special day (holiday, festival, one-off) overrides everything.
+ *   2. A custom weekly sequence for that weekday.
+ *   3. The calendar's ordinary default phases.
+ *
+ * Weekly sequences never turn a date into a special day; `special` is null for
+ * them so calendar markers and event behavior keep treating it as ordinary.
+ */
+export function getPhaseSchedule(calendar, specialDays, absoluteDay) {
+  const date = dateFromAbsolute(calendar, absoluteDay);
+  const special = getSpecialDayForDate(calendar, specialDays, date);
+  const base = {
+    date,
+    weekdayIndex: date.weekdayIndex,
+    weekdayName: date.weekdayName,
+    special: null
+  };
+
+  if ( special?.phases?.length ) {
+    return { ...base, phases: special.phases, source: "special", special };
+  }
+
+  const weekdayPhases = calendar.weekdayPhases?.[date.weekdayIndex];
+  if ( Array.isArray(weekdayPhases) && weekdayPhases.length ) {
+    return { ...base, phases: weekdayPhases, source: "weekday" };
+  }
+
+  return { ...base, phases: calendar.phases, source: "default" };
+}
+
 export function getPhasesForAbsolute(calendar, specialDays, absoluteDay) {
-  const special = getSpecialDayForAbsolute(calendar, specialDays, absoluteDay);
-  const phases = special?.phases?.length ? special.phases : calendar.phases;
-  return phases;
+  return getPhaseSchedule(calendar, specialDays, absoluteDay).phases;
 }
 
 export function getPhaseLayout(calendar, specialDays, absoluteDay) {
-  const phases = getPhasesForAbsolute(calendar, specialDays, absoluteDay);
+  const schedule = getPhaseSchedule(calendar, specialDays, absoluteDay);
+  const phases = schedule.phases;
   const total = phases.reduce((sum, phase) => sum + phase.length, 0) || 1;
   let start = 0;
   return {
+    ...schedule,
     phases,
     total,
     entries: phases.map((phase, index) => {
