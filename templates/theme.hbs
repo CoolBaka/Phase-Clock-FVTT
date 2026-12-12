@@ -1,35 +1,63 @@
 <form class="pc-theme-form" data-theme-form>
   <div class="pc-theme-scroll">
+    <section class="pc-settings-section pc-theme-preset-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>{{localize "PHASECLOCK.Theme.PresetTitle"}}</h3>
+          <p>{{localize "PHASECLOCK.Theme.PresetDesc"}}</p>
+        </div>
+      </header>
+      <div class="pc-theme-preset-row">
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Theme.PresetLabel"}}</span>
+          <select data-theme-preset>
+            {{#each presetOptions}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        {{#if isGM}}
+          <button type="button" class="pc-secondary pc-theme-apply-all" data-action="applyThemeForAll">
+            <i class="fa-solid fa-users"></i> {{localize "PHASECLOCK.Theme.ApplyForAll"}}
+          </button>
+        {{/if}}
+      </div>
+      <p class="pc-muted">
+        {{localize "PHASECLOCK.Theme.PresetHint"}}
+        {{#if hasForcedTheme}}{{localize "PHASECLOCK.Theme.ForcedActive"}}{{/if}}
+      </p>
+    </section>
+
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Interface</h3>
-          <p>These colors apply to every Phase Clock window on this client.</p>
+          <h3>{{localize "PHASECLOCK.Theme.Interface"}}</h3>
+          <p>{{localize "PHASECLOCK.Theme.InterfaceDesc"}}</p>
         </div>
       </header>
       <div class="pc-color-grid">
         <label class="pc-color-field">
-          <span>Window background</span>
+          <span>{{localize "PHASECLOCK.Theme.WindowBackground"}}</span>
           <input type="color" data-theme-color="background" value="{{theme.background}}">
         </label>
         <label class="pc-color-field">
-          <span>Panels</span>
+          <span>{{localize "PHASECLOCK.Theme.Panels"}}</span>
           <input type="color" data-theme-color="panel" value="{{theme.panel}}">
         </label>
         <label class="pc-color-field">
-          <span>Text</span>
+          <span>{{localize "PHASECLOCK.Theme.Text"}}</span>
           <input type="color" data-theme-color="text" value="{{theme.text}}">
         </label>
         <label class="pc-color-field">
-          <span>Muted text</span>
+          <span>{{localize "PHASECLOCK.Theme.MutedText"}}</span>
           <input type="color" data-theme-color="muted" value="{{theme.muted}}">
         </label>
         <label class="pc-color-field">
-          <span>Accent</span>
+          <span>{{localize "PHASECLOCK.Theme.Accent"}}</span>
           <input type="color" data-theme-color="accent" value="{{theme.accent}}">
         </label>
         <label class="pc-color-field">
-          <span>Borders</span>
+          <span>{{localize "PHASECLOCK.Theme.Borders"}}</span>
           <input type="color" data-theme-color="border" value="{{theme.border}}">
         </label>
       </div>
@@ -38,19 +66,121 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Calendar days</h3>
-          <p>Choose the color and strength of the border around each day tile.</p>
+          <h3>{{localize "PHASECLOCK.Theme.CalendarAppearance"}}</h3>
+          <p>{{localize "PHASECLOCK.Theme.CalendarAppearanceDesc"}}</p>
         </div>
       </header>
       <div class="pc-color-grid">
         <label class="pc-color-field">
-          <span>Day border</span>
+          <span>{{localize "PHASECLOCK.Theme.CalendarBackground"}}</span>
+          <input type="color" data-theme-color="calendarBackground" value="{{theme.calendarBackground}}">
+        </label>
+        <label class="pc-color-field">
+          <span>{{localize "PHASECLOCK.Theme.CalendarDayBackground"}}</span>
+          <input type="color" data-theme-color="calendarDayBackground" value="{{theme.calendarDayBackground}}">
+        </label>
+        <label class="pc-color-field">
+          <span>{{localize "PHASECLOCK.Theme.HeaderBackground"}}</span>
+          <input type="color" data-theme-color="headerBackground" value="{{theme.headerBackground}}">
+        </label>
+        <label class="pc-color-field">
+          <span>{{localize "PHASECLOCK.Theme.HeaderText"}}</span>
+          <input type="color" data-theme-color="headerText" value="{{theme.headerText}}">
+        </label>
+        <label class="pc-color-field">
+          <span>{{localize "PHASECLOCK.Theme.WeekdayColor"}}</span>
+          <input type="color" data-theme-color="weekdayColor" value="{{theme.weekdayColor}}">
+        </label>
+        <label class="pc-color-field">
+          <span>{{localize "PHASECLOCK.Theme.EventColor"}}</span>
+          <input type="color" data-theme-color="eventColor" value="{{theme.eventColor}}">
+        </label>
+        <label class="pc-color-field">
+          <span>{{localize "PHASECLOCK.Theme.SpecialDayColor"}}</span>
+          <input type="color" data-theme-color="specialDayColor" value="{{theme.specialDayColor}}">
+        </label>
+        <label class="pc-color-field">
+          <span>{{localize "PHASECLOCK.Theme.CurrentDayColor"}}</span>
+          <input type="color" data-theme-color="currentDayColor" value="{{theme.currentDayColor}}">
+        </label>
+      </div>
+      <div class="pc-theme-ranges">
+        <label class="pc-range-field">
+          <span>{{localize "PHASECLOCK.Theme.CalendarBackgroundOpacity"}} <output>{{theme.calendarBackgroundOpacity}}</output></span>
+          <input type="range" data-theme-number="calendarBackgroundOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.calendarBackgroundOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>{{localize "PHASECLOCK.Theme.CalendarDayBackgroundOpacity"}} <output>{{theme.calendarDayBackgroundOpacity}}</output></span>
+          <input type="range" data-theme-number="calendarDayBackgroundOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.calendarDayBackgroundOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>{{localize "PHASECLOCK.Theme.HeaderBackgroundOpacity"}} <output>{{theme.headerBackgroundOpacity}}</output></span>
+          <input type="range" data-theme-number="headerBackgroundOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.headerBackgroundOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>{{localize "PHASECLOCK.Theme.HeaderTextOpacity"}} <output>{{theme.headerTextOpacity}}</output></span>
+          <input type="range" data-theme-number="headerTextOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.headerTextOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>{{localize "PHASECLOCK.Theme.WeekdayOpacity"}} <output>{{theme.weekdayOpacity}}</output></span>
+          <input type="range" data-theme-number="weekdayOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.weekdayOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>{{localize "PHASECLOCK.Theme.EventOpacity"}} <output>{{theme.eventOpacity}}</output></span>
+          <input type="range" data-theme-number="eventOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.eventOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>{{localize "PHASECLOCK.Theme.SpecialDayOpacity"}} <output>{{theme.specialDayOpacity}}</output></span>
+          <input type="range" data-theme-number="specialDayOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.specialDayOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>{{localize "PHASECLOCK.Theme.CurrentDayOpacity"}} <output>{{theme.currentDayOpacity}}</output></span>
+          <input type="range" data-theme-number="currentDayOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.currentDayOpacity}}">
+        </label>
+      </div>
+      <div class="pc-settings-grid pc-two-column pc-theme-font-grid">
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Theme.CalendarBodyFont"}}</span>
+          <input type="text" data-theme-text="calendarFont" value="{{theme.calendarFont}}"
+                 placeholder="Signika, sans-serif">
+        </label>
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Theme.CalendarHeadingFont"}}</span>
+          <input type="text" data-theme-text="calendarHeadingFont" value="{{theme.calendarHeadingFont}}"
+                 placeholder="Modesto Condensed, Signika, serif">
+        </label>
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Theme.WeekdayFont"}}</span>
+          <input type="text" data-theme-text="weekdayFont" value="{{theme.weekdayFont}}"
+                 placeholder="Modesto Condensed, Signika, serif">
+        </label>
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>{{localize "PHASECLOCK.Theme.CalendarDays"}}</h3>
+          <p>{{localize "PHASECLOCK.Theme.CalendarDaysDesc"}}</p>
+        </div>
+      </header>
+      <div class="pc-color-grid">
+        <label class="pc-color-field">
+          <span>{{localize "PHASECLOCK.Theme.DayBorder"}}</span>
           <input type="color" data-theme-color="dayBorder" value="{{theme.dayBorder}}">
         </label>
       </div>
       <div class="pc-theme-ranges">
         <label class="pc-range-field">
-          <span>Day border opacity <output>{{theme.dayBorderOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.DayBorderOpacity"}} <output>{{theme.dayBorderOpacity}}</output></span>
           <input type="range" data-theme-number="dayBorderOpacity" min="0" max="1" step="0.01"
                  value="{{theme.dayBorderOpacity}}">
         </label>
@@ -60,53 +190,53 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Clock colors</h3>
-          <p>The clock has its own text, border, face, and pointer palette. These settings do not change the calendar windows.</p>
+          <h3>{{localize "PHASECLOCK.Theme.ClockColors"}}</h3>
+          <p>{{localize "PHASECLOCK.Theme.ClockColorsDesc"}}</p>
         </div>
       </header>
       <div class="pc-color-grid">
         <label class="pc-color-field">
-          <span>Clock text</span>
+          <span>{{localize "PHASECLOCK.Theme.ClockText"}}</span>
           <input type="color" data-theme-color="clockText" value="{{theme.clockText}}">
         </label>
         <label class="pc-color-field">
-          <span>Clock muted text</span>
+          <span>{{localize "PHASECLOCK.Theme.ClockMuted"}}</span>
           <input type="color" data-theme-color="clockMuted" value="{{theme.clockMuted}}">
         </label>
         <label class="pc-color-field">
-          <span>Clock highlight</span>
+          <span>{{localize "PHASECLOCK.Theme.ClockHighlight"}}</span>
           <input type="color" data-theme-color="clockAccent" value="{{theme.clockAccent}}">
         </label>
         <label class="pc-color-field">
-          <span>Clock borders</span>
+          <span>{{localize "PHASECLOCK.Theme.ClockBorders"}}</span>
           <input type="color" data-theme-color="clockBorder" value="{{theme.clockBorder}}">
         </label>
         <label class="pc-color-field">
-          <span>Outer face</span>
+          <span>{{localize "PHASECLOCK.Theme.OuterFace"}}</span>
           <input type="color" data-theme-color="clockFace" value="{{theme.clockFace}}">
         </label>
         <label class="pc-color-field">
-          <span>Outer rim</span>
+          <span>{{localize "PHASECLOCK.Theme.OuterRim"}}</span>
           <input type="color" data-theme-color="clockRim" value="{{theme.clockRim}}">
         </label>
         <label class="pc-color-field">
-          <span>Inner half-disc</span>
+          <span>{{localize "PHASECLOCK.Theme.InnerHalfDisc"}}</span>
           <input type="color" data-theme-color="innerFace" value="{{theme.innerFace}}">
         </label>
         <label class="pc-color-field">
-          <span>Pointer</span>
+          <span>{{localize "PHASECLOCK.Theme.Pointer"}}</span>
           <input type="color" data-theme-color="pointer" value="{{theme.pointer}}">
         </label>
         <label class="pc-color-field">
-          <span>Pointer outline</span>
+          <span>{{localize "PHASECLOCK.Theme.PointerOutline"}}</span>
           <input type="color" data-theme-color="clockPointerOutline" value="{{theme.clockPointerOutline}}">
         </label>
         <label class="pc-color-field">
-          <span>Moon shadow</span>
+          <span>{{localize "PHASECLOCK.Theme.MoonShadow"}}</span>
           <input type="color" data-theme-color="moonShadow" value="{{theme.moonShadow}}">
         </label>
         <label class="pc-color-field">
-          <span>Event marker background</span>
+          <span>{{localize "PHASECLOCK.Theme.EventMarkerBackground"}}</span>
           <input type="color" data-theme-color="clockEventBackground" value="{{theme.clockEventBackground}}">
         </label>
       </div>
@@ -115,58 +245,58 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Clock transparency</h3>
-          <p>Every clock layer has its own opacity, including the whole HUD, text, borders, and markers.</p>
+          <h3>{{localize "PHASECLOCK.Theme.ClockTransparency"}}</h3>
+          <p>{{localize "PHASECLOCK.Theme.ClockTransparencyDesc"}}</p>
         </div>
       </header>
       <div class="pc-theme-ranges">
         <label class="pc-range-field">
-          <span>Clock opacity <output>{{theme.clockOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.ClockOpacity"}} <output>{{theme.clockOpacity}}</output></span>
           <input type="range" data-theme-number="clockOpacity" min="0" max="1" step="0.01"
                  value="{{theme.clockOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Outer face opacity <output>{{theme.clockFaceOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.OuterFaceOpacity"}} <output>{{theme.clockFaceOpacity}}</output></span>
           <input type="range" data-theme-number="clockFaceOpacity" min="0" max="1" step="0.01"
                  value="{{theme.clockFaceOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Phase wedge opacity <output>{{theme.wedgeOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.PhaseWedgeOpacity"}} <output>{{theme.wedgeOpacity}}</output></span>
           <input type="range" data-theme-number="wedgeOpacity" min="0" max="1" step="0.01"
                  value="{{theme.wedgeOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Inner half-disc opacity <output>{{theme.innerFaceOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.InnerHalfDiscOpacity"}} <output>{{theme.innerFaceOpacity}}</output></span>
           <input type="range" data-theme-number="innerFaceOpacity" min="0" max="1" step="0.01"
                  value="{{theme.innerFaceOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Outer rim opacity <output>{{theme.clockRimOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.OuterRimOpacity"}} <output>{{theme.clockRimOpacity}}</output></span>
           <input type="range" data-theme-number="clockRimOpacity" min="0" max="1" step="0.01"
                  value="{{theme.clockRimOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Detail border opacity <output>{{theme.clockBorderOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.DetailBorderOpacity"}} <output>{{theme.clockBorderOpacity}}</output></span>
           <input type="range" data-theme-number="clockBorderOpacity" min="0" max="1" step="0.01"
                  value="{{theme.clockBorderOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Clock text opacity <output>{{theme.clockTextOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.ClockTextOpacity"}} <output>{{theme.clockTextOpacity}}</output></span>
           <input type="range" data-theme-number="clockTextOpacity" min="0" max="1" step="0.01"
                  value="{{theme.clockTextOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Pointer opacity <output>{{theme.clockPointerOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.PointerOpacity"}} <output>{{theme.clockPointerOpacity}}</output></span>
           <input type="range" data-theme-number="clockPointerOpacity" min="0" max="1" step="0.01"
                  value="{{theme.clockPointerOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Moon opacity <output>{{theme.clockMoonOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.MoonOpacity"}} <output>{{theme.clockMoonOpacity}}</output></span>
           <input type="range" data-theme-number="clockMoonOpacity" min="0" max="1" step="0.01"
                  value="{{theme.clockMoonOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Event marker opacity <output>{{theme.clockEventOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.EventMarkerOpacity"}} <output>{{theme.clockEventOpacity}}</output></span>
           <input type="range" data-theme-number="clockEventOpacity" min="0" max="1" step="0.01"
                  value="{{theme.clockEventOpacity}}">
         </label>
@@ -176,8 +306,8 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Phase palette</h3>
-          <p>Fallback colors for new phases and any phase that has no explicit color of its own.</p>
+          <h3>{{localize "PHASECLOCK.Theme.PhasePalette"}}</h3>
+          <p>{{localize "PHASECLOCK.Theme.PhasePaletteDesc"}}</p>
         </div>
       </header>
       <div class="pc-phase-palette">
@@ -193,23 +323,23 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Typography</h3>
-          <p>Use any font family available to your browser. The values are normal CSS font stacks.</p>
+          <h3>{{localize "PHASECLOCK.Theme.Typography"}}</h3>
+          <p>{{localize "PHASECLOCK.Theme.TypographyDesc"}}</p>
         </div>
       </header>
       <div class="pc-settings-grid pc-two-column">
         <label class="pc-field">
-          <span>Body font</span>
+          <span>{{localize "PHASECLOCK.Theme.BodyFont"}}</span>
           <input type="text" data-theme-text="fontPrimary" value="{{theme.fontPrimary}}"
                  placeholder="Signika, sans-serif">
         </label>
         <label class="pc-field">
-          <span>Heading font</span>
+          <span>{{localize "PHASECLOCK.Theme.HeadingFont"}}</span>
           <input type="text" data-theme-text="fontHeading" value="{{theme.fontHeading}}"
                  placeholder="Modesto Condensed, Signika, serif">
         </label>
         <label class="pc-field">
-          <span>Clock font</span>
+          <span>{{localize "PHASECLOCK.Theme.ClockFont"}}</span>
           <input type="text" data-theme-text="clockFont" value="{{theme.clockFont}}"
                  placeholder="Modesto Condensed, Signika, serif">
         </label>
@@ -219,22 +349,22 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Shape and transparency</h3>
-          <p>Fine-tune how solid the module windows feel.</p>
+          <h3>{{localize "PHASECLOCK.Theme.Shape"}}</h3>
+          <p>{{localize "PHASECLOCK.Theme.ShapeDesc"}}</p>
         </div>
       </header>
       <div class="pc-theme-ranges">
         <label class="pc-range-field">
-          <span>Panel opacity <output>{{theme.panelOpacity}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.PanelOpacity"}} <output>{{theme.panelOpacity}}</output></span>
           <input type="range" data-theme-number="panelOpacity" min="0.15" max="1" step="0.01"
                  value="{{theme.panelOpacity}}">
         </label>
         <label class="pc-range-field">
-          <span>Backdrop blur <output>{{theme.blur}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.BackdropBlur"}} <output>{{theme.blur}}</output></span>
           <input type="range" data-theme-number="blur" min="0" max="30" step="1" value="{{theme.blur}}">
         </label>
         <label class="pc-range-field">
-          <span>Corner radius <output>{{theme.radius}}</output></span>
+          <span>{{localize "PHASECLOCK.Theme.CornerRadius"}} <output>{{theme.radius}}</output></span>
           <input type="range" data-theme-number="radius" min="0" max="30" step="1" value="{{theme.radius}}">
         </label>
       </div>
@@ -243,10 +373,10 @@
 
   <footer class="pc-theme-footer">
     <button type="button" class="pc-secondary" data-action="resetTheme">
-      <i class="fa-solid fa-rotate-left"></i> Reset to default
+      <i class="fa-solid fa-rotate-left"></i> {{localize "PHASECLOCK.Theme.ResetDefault"}}
     </button>
     <button type="submit" class="pc-primary">
-      <i class="fa-solid fa-floppy-disk"></i> Save theme
+      <i class="fa-solid fa-floppy-disk"></i> {{localize "PHASECLOCK.Theme.SaveTheme"}}
     </button>
   </footer>
 </form>

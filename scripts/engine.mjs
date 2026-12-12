@@ -34,6 +34,7 @@ import {
 } from "./calendar-utils.mjs";
 import { processAlarms } from "./alarms.mjs";
 import { applyTheme } from "./theme.mjs";
+import { getThemePreset, resolveThemePreset } from "./theme-presets.mjs";
 
 const TIMEOUT_MS = 8000;
 
@@ -50,6 +51,7 @@ export class PhaseClockEngine {
   #socketReady = false;
   #rpcPending = new Map();
   #lastReason = "external";
+  #lastResolvedThemeKey = null;
 
   /* ---------------------------------------------------------------------- */
   /*  Raw settings                                                          */
@@ -71,8 +73,18 @@ export class PhaseClockEngine {
     return game.settings.get(MODULE_ID, SETTINGS.STATE);
   }
 
-  get theme() {
+  get storedTheme() {
     return normalizeTheme(game.settings.get(MODULE_ID, SETTINGS.THEME));
+  }
+
+  get forcedTheme() {
+    const value = game.settings.get(MODULE_ID, SETTINGS.THEME_FOR_ALL);
+    if ( !value || (typeof value !== "object") ) return null;
+    return normalizeTheme(value);
+  }
+
+  get theme() {
+    return resolveThemePreset(this.storedTheme, this.getCurrentSeason());
   }
 
   get calendar() {
@@ -221,11 +233,30 @@ export class PhaseClockEngine {
   async init() {
     this.#lastState = this.state;
     this.#setupSocket();
+    await this.#applyForcedTheme();
     this.applyCurrentTheme();
   }
 
+  async #applyForcedTheme() {
+    const forced = this.forcedTheme;
+    if ( !forced ) return false;
+    const current = this.storedTheme;
+    if ( JSON.stringify(current) !== JSON.stringify(forced) ) {
+      await game.settings.set(MODULE_ID, SETTINGS.THEME, forced);
+    }
+    this.#lastResolvedThemeKey = null;
+    this.applyCurrentTheme();
+    return true;
+  }
+
   applyCurrentTheme() {
-    applyTheme(this.theme);
+    const stored = this.storedTheme;
+    const season = this.getCurrentSeason();
+    const resolved = resolveThemePreset(stored, season);
+    const key = `${resolved.preset}:${resolved.resolvedPreset}:${resolved.background}:${resolved.panel}:${resolved.accent}`;
+    if ( key === this.#lastResolvedThemeKey ) return;
+    this.#lastResolvedThemeKey = key;
+    applyTheme(resolved, season);
   }
 
   /**
@@ -246,8 +277,14 @@ export class PhaseClockEngine {
         reason: this.#lastReason,
         userId
       });
+      this.applyCurrentTheme();
 
       if ( game.user.isGM ) this.#checkAlarms(next).catch(err => console.error(`${MODULE_ID} | Alarm check failed`, err));
+      return;
+    }
+
+    if ( setting.key === `${prefix}${SETTINGS.THEME_FOR_ALL}` ) {
+      this.#applyForcedTheme().catch(err => console.error(`${MODULE_ID} | Forced theme failed`, err));
       return;
     }
 
@@ -256,13 +293,18 @@ export class PhaseClockEngine {
         type: setting.key.slice(prefix.length),
         userId
       });
+      if ( setting.key === `${prefix}${SETTINGS.CALENDAR}` ) this.applyCurrentTheme();
     }
   }
 
   handleClientSettingChanged(key, value) {
     if ( key !== `${MODULE_ID}.${SETTINGS.THEME}` ) return;
-    applyTheme(value);
-    Hooks.callAll("phaseClockThemeChanged", { theme: normalizeTheme(value) });
+    const theme = normalizeTheme(value);
+    const season = this.getCurrentSeason();
+    const resolved = resolveThemePreset(theme, season);
+    this.#lastResolvedThemeKey = null;
+    applyTheme(resolved, season);
+    Hooks.callAll("phaseClockThemeChanged", { theme: resolved });
   }
 
   /* ---------------------------------------------------------------------- */
@@ -400,7 +442,8 @@ export class PhaseClockEngine {
       month: date.month,
       day: date.day,
       name,
-      description: String(input.description ?? "").trim() || name || "Calendar Event",
+      description: String(input.description ?? "").trim() || name
+        || game.i18n.localize("PHASECLOCK.Calendar.EventFallback"),
       phases: phaseIds,
       alarm: input.alarm === true,
       repeat,
@@ -424,12 +467,16 @@ export class PhaseClockEngine {
   async #performSetMoonPhase(moonRef, phaseInput) {
     const calendar = clone(this.calendar);
     const target = resolveMoonPhaseTarget(phaseInput);
-    if ( target === null ) throw new Error("Phase Clock | Invalid moon phase. Use a fraction from 0 to 1 or a phase name.");
+    if ( target === null ) {
+      throw new Error(game.i18n.localize("PHASECLOCK.Notifications.InvalidMoonPhase"));
+    }
 
     const wanted = String(moonRef ?? "").trim().toLowerCase();
     const moon = calendar.moons.find(entry =>
       entry.id.toLowerCase() === wanted || entry.name.toLowerCase() === wanted);
-    if ( !moon ) throw new Error(`Phase Clock | Moon "${moonRef}" was not found.`);
+    if ( !moon ) {
+      throw new Error(game.i18n.format("PHASECLOCK.Notifications.MoonNotFound", { moon: moonRef }));
+    }
 
     const snapshot = this.getSnapshot();
     const base = ((snapshot.state.day + snapshot.dayFraction) / moon.cycleDays);
@@ -495,7 +542,8 @@ export class PhaseClockEngine {
         clearTimeout(pending.timeout);
         this.#rpcPending.delete(message.requestId);
         if ( message.ok ) pending.resolve(message.result);
-        else pending.reject(new Error(message.error || "Phase Clock request failed."));
+        else pending.reject(new Error(message.error
+          || game.i18n.localize("PHASECLOCK.Notifications.RequestFailed")));
         return;
       }
 
@@ -510,14 +558,17 @@ export class PhaseClockEngine {
   async #receiveTheme(rawTheme) {
     const normalized = normalizeTheme(rawTheme);
     await game.settings.set(MODULE_ID, SETTINGS.THEME, normalized);
-    applyTheme(normalized);
+    this.#lastResolvedThemeKey = null;
+    this.applyCurrentTheme();
   }
 
   async #handleRpcRequest(message) {
     const allowed = ["advance", "reduce", "nextDay", "jumpToDayStart", "setTime", "addEvent", "setMoonPhase"];
     let response;
     try {
-      if ( !allowed.includes(message.action) ) throw new Error("Unsupported Phase Clock action.");
+      if ( !allowed.includes(message.action) ) {
+        throw new Error(game.i18n.localize("PHASECLOCK.Notifications.UnsupportedAction"));
+      }
       response = { type: "rpc-result", requestId: message.requestId, targetUserId: message.requesterId, ok: true, result: null };
       switch ( message.action ) {
         case "advance":
@@ -557,13 +608,13 @@ export class PhaseClockEngine {
 
   #rpc(action, payload, options={}) {
     if ( !game.users.some(user => user.isGM && user.active) ) {
-      return Promise.reject(new Error("Phase Clock | No active GM is available to process this request."));
+      return Promise.reject(new Error(game.i18n.localize("PHASECLOCK.Notifications.NoActiveGM")));
     }
     const requestId = foundry.utils.randomID();
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.#rpcPending.delete(requestId);
-        reject(new Error("Phase Clock | The GM did not answer in time."));
+        reject(new Error(game.i18n.localize("PHASECLOCK.Notifications.GMTimeout")));
       }, TIMEOUT_MS);
       this.#rpcPending.set(requestId, { resolve, reject, timeout });
       game.socket.emit(SOCKET_CHANNEL, {
@@ -581,42 +632,66 @@ export class PhaseClockEngine {
   /* ---------------------------------------------------------------------- */
 
   async saveCalendar(calendar) {
-    if ( !game.user.isGM ) throw new Error("Only a GM may edit the calendar.");
+    if ( !game.user.isGM ) {
+      throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMCalendar"));
+    }
     await game.settings.set(MODULE_ID, SETTINGS.CALENDAR, normalizeCalendar(calendar));
   }
 
   async saveSpecialDays(specialDays) {
-    if ( !game.user.isGM ) throw new Error("Only a GM may edit special days.");
+    if ( !game.user.isGM ) {
+      throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMSpecialDays"));
+    }
     await game.settings.set(MODULE_ID, SETTINGS.SPECIAL_DAYS,
       normalizeSpecialDays(specialDays, this.calendar));
   }
 
   async saveEvents(events) {
-    if ( !game.user.isGM ) throw new Error("Only a GM may edit events.");
+    if ( !game.user.isGM ) {
+      throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMEvents"));
+    }
     await game.settings.set(MODULE_ID, SETTINGS.EVENTS, normalizeEvents(events, this.calendar));
   }
 
   async saveTheme(theme) {
-    const normalized = normalizeTheme(theme);
+    let source = theme;
+    if ( typeof theme === "string" ) {
+      if ( theme === "seasons-auto" ) source = { preset: "seasons-auto" };
+      else if ( theme === "custom" ) source = { ...this.storedTheme, preset: "custom" };
+      else {
+        source = getThemePreset(theme);
+        if ( !source ) {
+          throw new Error(game.i18n.format("PHASECLOCK.Notifications.PresetNotFound", { preset: theme }));
+        }
+      }
+    }
+    const normalized = normalizeTheme(source);
     await game.settings.set(MODULE_ID, SETTINGS.THEME, normalized);
-    applyTheme(normalized);
+    this.#lastResolvedThemeKey = null;
+    this.applyCurrentTheme();
     return normalized;
   }
 
   getTheme() {
+    return clone(this.storedTheme);
+  }
+
+  getResolvedTheme() {
     return clone(this.theme);
   }
 
   /**
    * Save a theme for this client and broadcast it to every connected client.
-   * The receiving clients persist it as their own theme setting, so the shared
-   * look survives a reload until someone changes it again.
+   * The theme is also stored as a world setting, so clients that connect later
+   * receive the GM's choice on join. Players may still customize their local
+   * theme until the next time they connect.
    */
   async setThemeForAll(theme) {
     if ( !game.user.isGM ) {
-      throw new Error("Phase Clock | Only a GM can change the theme for all players.");
+      throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMThemeAll"));
     }
     const normalized = await this.saveTheme(theme);
+    await game.settings.set(MODULE_ID, SETTINGS.THEME_FOR_ALL, normalized);
     game.socket.emit(SOCKET_CHANNEL, {
       type: "theme",
       theme: normalized,
@@ -625,11 +700,19 @@ export class PhaseClockEngine {
     return normalized;
   }
 
+  async clearThemeForAll() {
+    if ( !game.user.isGM ) {
+      throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMThemeAll"));
+    }
+    await game.settings.set(MODULE_ID, SETTINGS.THEME_FOR_ALL, null);
+  }
+
   async resetTheme({ broadcast=false } = {}) {
     const theme = defaultTheme();
     if ( broadcast ) return this.setThemeForAll(theme);
     await game.settings.set(MODULE_ID, SETTINGS.THEME, theme);
-    applyTheme(theme);
+    this.#lastResolvedThemeKey = null;
+    this.applyCurrentTheme();
     return theme;
   }
 
@@ -638,7 +721,9 @@ export class PhaseClockEngine {
   }
 
   async resetCalendarDefaults() {
-    if ( !game.user.isGM ) throw new Error("Only a GM may reset the calendar.");
+    if ( !game.user.isGM ) {
+      throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMResetCalendar"));
+    }
     await game.settings.set(MODULE_ID, SETTINGS.CALENDAR, defaultCalendar());
     await game.settings.set(MODULE_ID, SETTINGS.SPECIAL_DAYS, defaultSpecialDays());
     await game.settings.set(MODULE_ID, SETTINGS.EVENTS, defaultEvents());

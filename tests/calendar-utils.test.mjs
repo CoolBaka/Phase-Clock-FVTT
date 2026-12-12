@@ -25,6 +25,12 @@ import {
   safeIconClass,
   normalizeTheme
 } from "../scripts/calendar-utils.mjs";
+import {
+  getSeasonThemePresetId,
+  registerThemePreset,
+  resolveThemePreset,
+  unregisterThemePreset
+} from "../scripts/theme-presets.mjs";
 import { DEFAULT_CALENDAR, DEFAULT_SEASONS, DEFAULT_SPECIAL_DAYS, DEFAULT_STATE, DEFAULT_THEME, PHASE_PALETTE } from "../scripts/constants.mjs";
 
 const calendar = normalizeCalendar(DEFAULT_CALENDAR);
@@ -77,6 +83,27 @@ test("an explicitly empty season list stays empty", () => {
   assert.equal(getSeasonForMonth(custom, 0), null);
 });
 
+test("seasons carry an auto-theme mapping for seasonal theme presets", () => {
+  assert.equal(calendar.seasons.find(season => season.id === "winter")?.themeSeason, "winter");
+  const custom = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    seasons: [
+      { id: "monsoon", name: "Monsoon", icon: "fa-solid fa-cloud-rain", color: "#3399ff" },
+      { id: "frost", name: "Frost", icon: "fa-solid fa-snowflake", color: "#aaddff", themeSeason: "winter" }
+    ],
+    months: [{ name: "First", days: 10, season: "monsoon" }]
+  });
+  assert.equal(custom.seasons[0].themeSeason, "");
+  assert.equal(custom.seasons[1].themeSeason, "winter");
+
+  const explicitNone = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    seasons: [{ id: "summer", name: "Summer", themeSeason: "" }],
+    months: [{ name: "First", days: 10, season: "summer" }]
+  });
+  assert.equal(explicitNone.seasons[0].themeSeason, "");
+});
+
 test("date conversion preserves custom dates", () => {
   const abs = absoluteFromParts(calendar, 2026, 6, 3);
   const date = dateFromAbsolute(calendar, abs);
@@ -122,6 +149,11 @@ test("theme normalization includes configurable clock colors, fonts, and opacity
   assert.equal(defaults.clockOpacity, 1);
   assert.equal(defaults.clockBorderOpacity, 1);
   assert.equal(defaults.dayBorderOpacity, DEFAULT_THEME.dayBorderOpacity);
+  assert.equal(defaults.calendarBackground, DEFAULT_THEME.calendarBackground);
+  assert.equal(defaults.calendarDayBackgroundOpacity, DEFAULT_THEME.calendarDayBackgroundOpacity);
+  assert.equal(defaults.headerTextOpacity, DEFAULT_THEME.headerTextOpacity);
+  assert.equal(defaults.weekdayFont, DEFAULT_THEME.weekdayFont);
+  assert.equal(defaults.eventOpacity, DEFAULT_THEME.eventOpacity);
 
   const custom = normalizeTheme({
     clockRim: "#ff0000",
@@ -131,7 +163,20 @@ test("theme normalization includes configurable clock colors, fonts, and opacity
     clockBorderOpacity: 2,
     clockMoonOpacity: -1,
     dayBorder: "#123456",
-    dayBorderOpacity: 0.25
+    dayBorderOpacity: 0.25,
+    calendarBackground: "#abcdef",
+    calendarBackgroundOpacity: 0.4,
+    calendarDayBackground: "#fedcba",
+    calendarDayBackgroundOpacity: 0.8,
+    headerBackground: "#111111",
+    headerBackgroundOpacity: 0.5,
+    headerText: "#eeeeee",
+    headerTextOpacity: 0.75,
+    weekdayColor: "#333333",
+    weekdayOpacity: 0.6,
+    eventColor: "#444444",
+    specialDayColor: "#555555",
+    currentDayColor: "#666666"
   });
   assert.equal(custom.clockRim, "#ff0000");
   assert.equal(custom.clockText, "#00ff00");
@@ -141,6 +186,56 @@ test("theme normalization includes configurable clock colors, fonts, and opacity
   assert.equal(custom.clockMoonOpacity, 0);
   assert.equal(custom.dayBorder, "#123456");
   assert.equal(custom.dayBorderOpacity, 0.25);
+  assert.equal(custom.calendarBackground, "#abcdef");
+  assert.equal(custom.calendarBackgroundOpacity, 0.4);
+  assert.equal(custom.calendarDayBackground, "#fedcba");
+  assert.equal(custom.calendarDayBackgroundOpacity, 0.8);
+  assert.equal(custom.headerBackgroundOpacity, 0.5);
+  assert.equal(custom.headerTextOpacity, 0.75);
+  assert.equal(custom.weekdayOpacity, 0.6);
+  assert.equal(custom.currentDayColor, "#666666");
+});
+
+test("theme presets resolve to complete palettes and seasons-auto follows the season", () => {
+  const cream = resolveThemePreset({ preset: "cream" });
+  assert.equal(cream.resolvedPreset, "cream");
+  assert.equal(cream.background, "#f7ecd8");
+  assert.equal(cream.preset, "cream");
+
+  const winter = resolveThemePreset({ preset: "seasons-auto" }, { id: "winter", name: "Winter" });
+  assert.equal(winter.resolvedPreset, "winter");
+  assert.equal(winter.preset, "seasons-auto");
+
+  assert.equal(getSeasonThemePresetId({ id: "monsoon", name: "Summer rains" }), "summer");
+  assert.equal(getSeasonThemePresetId({ id: "frost", name: "Frost", themeSeason: "winter" }), "winter");
+  assert.equal(getSeasonThemePresetId({ id: "festival", name: "Festival" }), "default");
+  assert.equal(getSeasonThemePresetId({ id: "summer", name: "Summer", themeSeason: "" }), "default");
+
+  const custom = normalizeTheme({ preset: "custom", background: "#123456", accent: "#654321" });
+  const resolved = resolveThemePreset(custom);
+  assert.equal(resolved.resolvedPreset, "custom");
+  assert.equal(resolved.background, "#123456");
+  assert.equal(resolved.accent, "#654321");
+
+  const empty = resolveThemePreset({});
+  assert.equal(empty.resolvedPreset, "custom");
+  assert.equal(empty.background, DEFAULT_THEME.background);
+});
+
+test("external modules can register reusable theme presets", () => {
+  registerThemePreset("test-theme", {
+    background: "#101820",
+    panel: "#182430",
+    accent: "#f2aa4c",
+    phaseColors: ["#f2aa4c", "#101820"]
+  }, { label: "Test Theme" });
+  const resolved = resolveThemePreset({ preset: "test-theme" });
+  assert.equal(resolved.resolvedPreset, "test-theme");
+  assert.equal(resolved.background, "#101820");
+  assert.equal(resolved.accent, "#f2aa4c");
+  assert.deepEqual(resolved.phaseColors, ["#f2aa4c", "#101820"]);
+  assert.equal(unregisterThemePreset("test-theme"), true);
+  assert.equal(unregisterThemePreset("test-theme"), false);
 });
 
 test("phases can be weighted differently", () => {

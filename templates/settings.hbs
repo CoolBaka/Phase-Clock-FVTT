@@ -3,21 +3,22 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Calendar</h3>
-          <p>Name the calendar and choose the weekday that begins its epoch year.</p>
+          <h3>{{localize "PHASECLOCK.Settings.Calendar"}}</h3>
+          <p>{{localize "PHASECLOCK.Settings.CalendarDesc"}}</p>
         </div>
       </header>
       <div class="pc-settings-grid pc-two-column">
         <label class="pc-field">
-          <span>Calendar name</span>
-          <input type="text" data-calendar-name value="{{calendarName}}" placeholder="The Common Calendar">
+          <span>{{localize "PHASECLOCK.Settings.CalendarName"}}</span>
+          <input type="text" data-calendar-name value="{{calendarName}}"
+                 placeholder="{{localize 'PHASECLOCK.Settings.CalendarNamePlaceholder'}}">
         </label>
         <label class="pc-field">
-          <span>Start year</span>
+          <span>{{localize "PHASECLOCK.Settings.StartYear"}}</span>
           <input type="number" data-start-year value="{{startYear}}" step="1">
         </label>
         <label class="pc-field">
-          <span>Weekday of the first day of the start year</span>
+          <span>{{localize "PHASECLOCK.Settings.WeekdayFirstDay"}}</span>
           <select data-weekday-offset>
             {{#each weekdayOptions}}
               <option value="{{value}}" {{#if selected}}selected{{/if}}>{{name}}</option>
@@ -25,8 +26,8 @@
           </select>
         </label>
         <div class="pc-field pc-static-field">
-          <span>Week length</span>
-          <strong>{{weekdays.length}} days</strong>
+          <span>{{localize "PHASECLOCK.Settings.WeekLength"}}</span>
+          <strong>{{localize "PHASECLOCK.Settings.WeekLengthDays" count=weekdays.length}}</strong>
         </div>
       </div>
     </section>
@@ -34,17 +35,17 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Current time</h3>
-          <p>Jump directly to a date and phase. The clock animates to the new position.</p>
+          <h3>{{localize "PHASECLOCK.Settings.CurrentTime"}}</h3>
+          <p>{{localize "PHASECLOCK.Settings.CurrentTimeDesc"}}</p>
         </div>
       </header>
       <div class="pc-current-time">
         <label class="pc-field">
-          <span>Year</span>
+          <span>{{localize "PHASECLOCK.Common.Year"}}</span>
           <input type="number" data-current-year value="{{currentTime.year}}" step="1">
         </label>
         <label class="pc-field">
-          <span>Month</span>
+          <span>{{localize "PHASECLOCK.Common.Month"}}</span>
           <select data-current-month>
             {{#each monthOptions}}
               <option value="{{value}}" {{#if selected}}selected{{/if}}>{{name}}</option>
@@ -52,11 +53,11 @@
           </select>
         </label>
         <label class="pc-field">
-          <span>Day</span>
+          <span>{{localize "PHASECLOCK.Common.Day"}}</span>
           <input type="number" data-current-day value="{{currentTime.day}}" min="1" step="1">
         </label>
         <label class="pc-field">
-          <span>Phase</span>
+          <span>{{localize "PHASECLOCK.Common.Phase"}}</span>
           <select data-current-phase>
             {{#each phaseOptions}}
               <option value="{{value}}" {{#if selected}}selected{{/if}}>{{name}}</option>
@@ -64,46 +65,67 @@
           </select>
         </label>
         <button type="button" class="pc-secondary pc-apply-time" data-action="applyTime">
-          <i class="fa-solid fa-clock"></i> Apply time
+          <i class="fa-solid fa-clock"></i> {{localize "PHASECLOCK.Settings.ApplyTime"}}
         </button>
       </div>
-      <p class="pc-muted">Currently {{currentTime.dateLong}} · {{currentTime.dateLabel}}</p>
+      <p class="pc-muted">
+        {{localize "PHASECLOCK.Settings.Currently" dateLong=currentTime.dateLong dateLabel=currentTime.dateLabel}}
+      </p>
     </section>
 
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Seasons</h3>
-          <p>Define the seasons and their icons, then assign a season to each month below.</p>
+          <h3>{{localize "PHASECLOCK.Settings.Seasons"}}</h3>
+          <p>{{localize "PHASECLOCK.Settings.SeasonsDesc"}}</p>
         </div>
         <button type="button" class="pc-small-button" data-action="addSeason">
-          <i class="fa-solid fa-plus"></i> Add season
+          <i class="fa-solid fa-plus"></i> {{localize "PHASECLOCK.Settings.AddSeason"}}
         </button>
       </header>
       <div class="pc-settings-column-headings pc-season-columns">
-        <span>Season name</span><span>Icon class</span><span></span><span>Color</span><span></span>
+        <span>{{localize "PHASECLOCK.Settings.SeasonName"}}</span>
+        <span>{{localize "PHASECLOCK.Settings.SeasonIcon"}}</span>
+        <span></span>
+        <span>{{localize "PHASECLOCK.Settings.SeasonTheme"}}</span>
+        <span>{{localize "PHASECLOCK.Common.Color"}}</span>
+        <span></span>
       </div>
       <div class="pc-settings-rows" data-season-rows>
         {{#each seasons}}
           <div class="pc-settings-row pc-season-row">
             <input type="hidden" data-season-id value="{{id}}">
-            <input type="text" data-season-name value="{{name}}" aria-label="Season name" placeholder="Spring">
-            <input type="text" data-season-icon value="{{icon}}" aria-label="Season icon class"
-                   placeholder="fa-solid fa-leaf">
+            <input type="text" data-season-name value="{{name}}"
+                   aria-label="{{localize 'PHASECLOCK.Settings.SeasonNameAria'}}"
+                   placeholder="{{localize 'PHASECLOCK.Settings.SeasonPlaceholder'}}">
+            <select data-season-icon aria-label="{{localize 'PHASECLOCK.Settings.SeasonIconAria'}}">
+              {{#each iconOptions}}
+                <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
             <span class="pc-season-icon-preview" style="color: {{color}}"><i class="{{icon}}" data-season-icon-preview
                   aria-hidden="true"></i></span>
-            <input type="color" data-season-color value="{{color}}" aria-label="Season color">
+            <select data-season-theme-season aria-label="{{localize 'PHASECLOCK.Settings.SeasonThemeAria'}}">
+              {{#each themeSeasonOptions}}
+                <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
+            <input type="color" data-season-color value="{{color}}"
+                   aria-label="{{localize 'PHASECLOCK.Settings.SeasonColorAria'}}">
             <span class="pc-row-actions">
               <button type="button" class="pc-mini-button" data-action="moveSeason" data-direction="-1"
-                      data-tooltip="Move season up" aria-label="Move season up">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MoveSeasonUp'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MoveSeasonUp'}}">
                 <i class="fa-solid fa-arrow-up"></i>
               </button>
               <button type="button" class="pc-mini-button" data-action="moveSeason" data-direction="1"
-                      data-tooltip="Move season down" aria-label="Move season down">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MoveSeasonDown'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MoveSeasonDown'}}">
                 <i class="fa-solid fa-arrow-down"></i>
               </button>
               <button type="button" class="pc-mini-button pc-danger" data-action="removeSeason"
-                      data-tooltip="Remove season" aria-label="Remove season">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemoveSeason'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemoveSeason'}}">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </span>
@@ -111,47 +133,58 @@
         {{/each}}
       </div>
       {{#unless seasons.length}}
-        <p class="pc-muted pc-empty-note">No seasons are configured. The clock and calendar will hide the season display.</p>
+        <p class="pc-muted pc-empty-note">{{localize "PHASECLOCK.Settings.NoSeasons"}}</p>
       {{/unless}}
     </section>
 
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Months</h3>
-          <p>The calendar year contains these months, in this order. Each can have a different length and season.</p>
+          <h3>{{localize "PHASECLOCK.Settings.Months"}}</h3>
+          <p>{{localize "PHASECLOCK.Settings.MonthsDesc"}}</p>
         </div>
         <button type="button" class="pc-small-button" data-action="addMonth">
-          <i class="fa-solid fa-plus"></i> Add month
+          <i class="fa-solid fa-plus"></i> {{localize "PHASECLOCK.Settings.AddMonth"}}
         </button>
       </header>
       <div class="pc-settings-column-headings pc-month-columns">
-        <span>Month name</span><span>Abbr.</span><span>Days</span><span>Season</span><span></span>
+        <span>{{localize "PHASECLOCK.Settings.MonthName"}}</span>
+        <span>{{localize "PHASECLOCK.Settings.MonthAbbr"}}</span>
+        <span>{{localize "PHASECLOCK.Settings.MonthDays"}}</span>
+        <span>{{localize "PHASECLOCK.Common.Season"}}</span>
+        <span></span>
       </div>
       <div class="pc-settings-rows" data-month-rows>
         {{#each months}}
           <div class="pc-settings-row pc-month-row">
-            <input type="text" data-month-name value="{{name}}" aria-label="Month name" placeholder="Month name">
-            <input type="text" data-month-abbr value="{{abbr}}" maxlength="3" aria-label="Month abbreviation"
-                   placeholder="Jan">
-            <input type="number" data-month-days value="{{days}}" min="1" step="1" aria-label="Days in month">
-            <select data-month-season aria-label="Month season">
-              <option value="">— None —</option>
+            <input type="text" data-month-name value="{{name}}"
+                   aria-label="{{localize 'PHASECLOCK.Settings.MonthNameAria'}}"
+                   placeholder="{{localize 'PHASECLOCK.Settings.MonthPlaceholder'}}">
+            <input type="text" data-month-abbr value="{{abbr}}" maxlength="3"
+                   aria-label="{{localize 'PHASECLOCK.Settings.MonthAbbreviationAria'}}"
+                   placeholder="{{localize 'PHASECLOCK.Settings.MonthAbbrPlaceholder'}}">
+            <input type="number" data-month-days value="{{days}}" min="1" step="1"
+                   aria-label="{{localize 'PHASECLOCK.Settings.DaysInMonth'}}">
+            <select data-month-season aria-label="{{localize 'PHASECLOCK.Settings.MonthSeasonAria'}}">
+              <option value="">{{localize "PHASECLOCK.Common.None"}}</option>
               {{#each seasonOptions}}
                 <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>
               {{/each}}
             </select>
             <span class="pc-row-actions">
               <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="-1"
-                      data-tooltip="Move month up" aria-label="Move month up">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MoveMonthUp'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MoveMonthUp'}}">
                 <i class="fa-solid fa-arrow-up"></i>
               </button>
               <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="1"
-                      data-tooltip="Move month down" aria-label="Move month down">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MoveMonthDown'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MoveMonthDown'}}">
                 <i class="fa-solid fa-arrow-down"></i>
               </button>
               <button type="button" class="pc-mini-button pc-danger" data-action="removeMonth"
-                      data-tooltip="Remove month" aria-label="Remove month">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemoveMonth'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemoveMonth'}}">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </span>
@@ -163,64 +196,78 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Days of the week</h3>
-          <p>The number of days below is the week length. Each weekday uses the default phases unless you enable its own weekly sequence. Weekly sequences remain ordinary days; special days still override them.</p>
+          <h3>{{localize "PHASECLOCK.Settings.Weekdays"}}</h3>
+          <p>{{localize "PHASECLOCK.Settings.WeekdaysDesc"}}</p>
         </div>
         <button type="button" class="pc-small-button" data-action="addWeekday">
-          <i class="fa-solid fa-plus"></i> Add weekday
+          <i class="fa-solid fa-plus"></i> {{localize "PHASECLOCK.Settings.AddWeekday"}}
         </button>
       </header>
       <div class="pc-settings-column-headings pc-weekday-columns">
-        <span>Day name</span><span>Weekly phases</span><span></span>
+        <span>{{localize "PHASECLOCK.Settings.DayName"}}</span>
+        <span>{{localize "PHASECLOCK.Settings.WeeklyPhases"}}</span>
+        <span></span>
       </div>
       <div class="pc-settings-rows pc-weekday-rows" data-weekday-rows>
         {{#each weekdays}}
           <div class="pc-settings-row pc-weekday-row" data-weekday-row>
-            <input type="text" data-weekday-name value="{{name}}" aria-label="Weekday name" placeholder="Weekday name">
-            <label class="pc-check pc-weekday-custom" data-tooltip="Use a separate phase sequence for this weekday">
+            <input type="text" data-weekday-name value="{{name}}"
+                   aria-label="{{localize 'PHASECLOCK.Settings.WeekdayNameAria'}}"
+                   placeholder="{{localize 'PHASECLOCK.Settings.WeekdayNamePlaceholder'}}">
+            <label class="pc-check pc-weekday-custom"
+                   data-tooltip="{{localize 'PHASECLOCK.Settings.CustomTooltip'}}">
               <input type="checkbox" data-weekday-custom {{#if custom}}checked{{/if}}>
-              <span>Custom</span>
+              <span>{{localize "PHASECLOCK.Common.Custom"}}</span>
             </label>
             <span class="pc-row-actions">
               <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="-1"
-                      data-tooltip="Move weekday up" aria-label="Move weekday up">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MoveWeekdayUp'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MoveWeekdayUp'}}">
                 <i class="fa-solid fa-arrow-up"></i>
               </button>
               <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="1"
-                      data-tooltip="Move weekday down" aria-label="Move weekday down">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MoveWeekdayDown'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MoveWeekdayDown'}}">
                 <i class="fa-solid fa-arrow-down"></i>
               </button>
               <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekday"
-                      data-tooltip="Remove weekday" aria-label="Remove weekday">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemoveWeekday'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemoveWeekday'}}">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </span>
 
             <div class="pc-weekday-phase-editor" data-weekday-phase-editor {{#unless custom}}hidden{{/unless}}>
               <div class="pc-phase-editor-heading">
-                <span>Phases for {{name}}</span>
-                <span class="pc-muted">Ordinary day · special days override</span>
+                <span>{{localize "PHASECLOCK.Settings.PhasesFor" name=name}}</span>
+                <span class="pc-muted">{{localize "PHASECLOCK.Settings.OrdinarySpecialOverride"}}</span>
               </div>
               <div class="pc-phase-rows" data-weekday-phase-rows>
                 {{#each phases}}
                   <div class="pc-phase-row">
                     <input type="hidden" data-phase-id value="{{id}}">
-                    <input type="text" data-phase-name value="{{name}}" aria-label="Phase name"
-                           placeholder="Phase name">
+                    <input type="text" data-phase-name value="{{name}}"
+                           aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+                           placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
                     <input type="number" data-phase-length value="{{length}}" min="0.1" step="0.1"
-                           aria-label="Phase length" title="Relative phase length">
-                    <input type="color" data-phase-color value="{{color}}" aria-label="Phase color"
-                           title="Phase color">
+                           aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}"
+                           title="{{localize 'PHASECLOCK.Settings.RelativePhaseLength'}}">
+                    <input type="color" data-phase-color value="{{color}}"
+                           aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}"
+                           title="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
                     <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase"
-                            data-direction="-1" data-tooltip="Move phase up" aria-label="Move phase up">
+                            data-direction="-1" data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                            aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}">
                       <i class="fa-solid fa-arrow-up"></i>
                     </button>
                     <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase"
-                            data-direction="1" data-tooltip="Move phase down" aria-label="Move phase down">
+                            data-direction="1" data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                            aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}">
                       <i class="fa-solid fa-arrow-down"></i>
                     </button>
                     <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
-                            data-tooltip="Remove phase" aria-label="Remove phase">
+                            data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                            aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}">
                       <i class="fa-solid fa-trash"></i>
                     </button>
                   </div>
@@ -230,20 +277,28 @@
               <template data-weekday-phase-template>
                 <div class="pc-phase-row">
                   <input type="hidden" data-phase-id value="">
-                  <input type="text" data-phase-name value="Phase" aria-label="Phase name" placeholder="Phase name">
+                  <input type="text" data-phase-name value="{{localize 'PHASECLOCK.Settings.PhasePlaceholder'}}"
+                         aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+                         placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
                   <input type="number" data-phase-length value="1" min="0.1" step="0.1"
-                         aria-label="Phase length" title="Relative phase length">
-                  <input type="color" data-phase-color value="#d9a441" aria-label="Phase color" title="Phase color">
+                         aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}"
+                         title="{{localize 'PHASECLOCK.Settings.RelativePhaseLength'}}">
+                  <input type="color" data-phase-color value="#d9a441"
+                         aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}"
+                         title="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
                   <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase"
-                          data-direction="-1" data-tooltip="Move phase up" aria-label="Move phase up">
+                          data-direction="-1" data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                          aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}">
                     <i class="fa-solid fa-arrow-up"></i>
                   </button>
                   <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase"
-                          data-direction="1" data-tooltip="Move phase down" aria-label="Move phase down">
+                          data-direction="1" data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                          aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}">
                     <i class="fa-solid fa-arrow-down"></i>
                   </button>
                   <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
-                          data-tooltip="Remove phase" aria-label="Remove phase">
+                          data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                          aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}">
                     <i class="fa-solid fa-trash"></i>
                   </button>
                 </div>
@@ -251,10 +306,10 @@
 
               <div class="pc-weekday-phase-buttons">
                 <button type="button" class="pc-small-button" data-action="addWeekdayPhase">
-                  <i class="fa-solid fa-plus"></i> Add phase
+                  <i class="fa-solid fa-plus"></i> {{localize "PHASECLOCK.Settings.AddPhase"}}
                 </button>
                 <button type="button" class="pc-small-button" data-action="copyWeekdayPhases">
-                  <i class="fa-solid fa-copy"></i> Copy default phases
+                  <i class="fa-solid fa-copy"></i> {{localize "PHASECLOCK.Settings.CopyDefaultPhases"}}
                 </button>
               </div>
             </div>
@@ -266,34 +321,44 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Default day phases</h3>
-          <p>Used on ordinary days. The relative length controls how wide the phase is on the clock.</p>
+          <h3>{{localize "PHASECLOCK.Settings.DefaultPhases"}}</h3>
+          <p>{{localize "PHASECLOCK.Settings.DefaultPhasesDesc"}}</p>
         </div>
         <button type="button" class="pc-small-button" data-action="addPhase">
-          <i class="fa-solid fa-plus"></i> Add phase
+          <i class="fa-solid fa-plus"></i> {{localize "PHASECLOCK.Settings.AddPhase"}}
         </button>
       </header>
       <div class="pc-settings-column-headings pc-phase-columns">
-        <span>Phase</span><span>Length</span><span>Color</span><span></span>
+        <span>{{localize "PHASECLOCK.Settings.PhaseColumn"}}</span>
+        <span>{{localize "PHASECLOCK.Settings.LengthColumn"}}</span>
+        <span>{{localize "PHASECLOCK.Settings.ColorColumn"}}</span>
+        <span></span>
       </div>
       <div class="pc-settings-rows" data-phase-rows>
         {{#each phases}}
           <div class="pc-settings-row pc-phase-row">
             <input type="hidden" data-phase-id value="{{id}}">
-            <input type="text" data-phase-name value="{{name}}" aria-label="Phase name" placeholder="Phase name">
-            <input type="number" data-phase-length value="{{length}}" min="0.1" step="0.1" aria-label="Phase length">
-            <input type="color" data-phase-color value="{{color}}" aria-label="Phase color">
+            <input type="text" data-phase-name value="{{name}}"
+                   aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+                   placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
+            <input type="number" data-phase-length value="{{length}}" min="0.1" step="0.1"
+                   aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}">
+            <input type="color" data-phase-color value="{{color}}"
+                   aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
             <span class="pc-row-actions">
               <button type="button" class="pc-mini-button" data-action="movePhase" data-direction="-1"
-                      data-tooltip="Move phase up" aria-label="Move phase up">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}">
                 <i class="fa-solid fa-arrow-up"></i>
               </button>
               <button type="button" class="pc-mini-button" data-action="movePhase" data-direction="1"
-                      data-tooltip="Move phase down" aria-label="Move phase down">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}">
                 <i class="fa-solid fa-arrow-down"></i>
               </button>
               <button type="button" class="pc-mini-button pc-danger" data-action="removePhase"
-                      data-tooltip="Remove phase" aria-label="Remove phase">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </span>
@@ -305,27 +370,37 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Moons</h3>
-          <p>Cycle length is the number of days for a full lunar cycle. Offset can start a moon at a chosen phase.</p>
+          <h3>{{localize "PHASECLOCK.Settings.Moons"}}</h3>
+          <p>{{localize "PHASECLOCK.Settings.MoonsDesc"}}</p>
         </div>
         <button type="button" class="pc-small-button" data-action="addMoon">
-          <i class="fa-solid fa-plus"></i> Add moon
+          <i class="fa-solid fa-plus"></i> {{localize "PHASECLOCK.Settings.AddMoon"}}
         </button>
       </header>
       <div class="pc-settings-column-headings pc-moon-columns">
-        <span>Moon</span><span>Color</span><span>Cycle days</span><span>Offset</span><span></span>
+        <span>{{localize "PHASECLOCK.Settings.MoonColumn"}}</span>
+        <span>{{localize "PHASECLOCK.Common.Color"}}</span>
+        <span>{{localize "PHASECLOCK.Settings.CycleDays"}}</span>
+        <span>{{localize "PHASECLOCK.Common.Offset"}}</span>
+        <span></span>
       </div>
       <div class="pc-settings-rows" data-moon-rows>
         {{#each moons}}
           <div class="pc-settings-row pc-moon-row">
             <input type="hidden" data-moon-id value="{{id}}">
-            <input type="text" data-moon-name value="{{name}}" aria-label="Moon name" placeholder="Moon name">
-            <input type="color" data-moon-color value="{{color}}" aria-label="Moon color">
-            <input type="number" data-moon-cycle value="{{cycleDays}}" min="0.01" step="0.1" aria-label="Cycle days">
-            <input type="number" data-moon-offset value="{{offset}}" min="0" max="1" step="0.01" aria-label="Offset">
+            <input type="text" data-moon-name value="{{name}}"
+                   aria-label="{{localize 'PHASECLOCK.Settings.MoonNameAria'}}"
+                   placeholder="{{localize 'PHASECLOCK.Settings.MoonNamePlaceholder'}}">
+            <input type="color" data-moon-color value="{{color}}"
+                   aria-label="{{localize 'PHASECLOCK.Settings.MoonColorAria'}}">
+            <input type="number" data-moon-cycle value="{{cycleDays}}" min="0.01" step="0.1"
+                   aria-label="{{localize 'PHASECLOCK.Settings.CycleDaysAria'}}">
+            <input type="number" data-moon-offset value="{{offset}}" min="0" max="1" step="0.01"
+                   aria-label="{{localize 'PHASECLOCK.Settings.OffsetAria'}}">
             <span class="pc-row-actions">
               <button type="button" class="pc-mini-button pc-danger" data-action="removeMoon"
-                      data-tooltip="Remove moon" aria-label="Remove moon">
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemoveMoon'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemoveMoon'}}">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </span>
@@ -333,138 +408,201 @@
         {{/each}}
       </div>
       {{#unless moons.length}}
-        <p class="pc-muted pc-empty-note">No moons are configured. The clock will hide the moon strip.</p>
+        <p class="pc-muted pc-empty-note">{{localize "PHASECLOCK.Settings.NoMoons"}}</p>
       {{/unless}}
     </section>
 
     <template data-season-template>
       <div class="pc-settings-row pc-season-row">
         <input type="hidden" data-season-id value="">
-        <input type="text" data-season-name value="Season" aria-label="Season name" placeholder="Spring">
-        <input type="text" data-season-icon value="fa-solid fa-leaf" aria-label="Season icon class"
-               placeholder="fa-solid fa-leaf">
+        <input type="text" data-season-name value="{{localize 'PHASECLOCK.Settings.SeasonNamePlaceholder'}}"
+               aria-label="{{localize 'PHASECLOCK.Settings.SeasonNameAria'}}"
+               placeholder="{{localize 'PHASECLOCK.Settings.SeasonPlaceholder'}}">
+        <select data-season-icon aria-label="{{localize 'PHASECLOCK.Settings.SeasonIconAria'}}">
+          {{#each seasonIcons}}
+            <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
         <span class="pc-season-icon-preview" style="color: #7fb069"><i class="fa-solid fa-leaf" data-season-icon-preview
               aria-hidden="true"></i></span>
-        <input type="color" data-season-color value="#7fb069" aria-label="Season color">
+        <select data-season-theme-season aria-label="{{localize 'PHASECLOCK.Settings.SeasonThemeAria'}}">
+          {{#each defaultThemeSeasonOptions}}
+            <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+        <input type="color" data-season-color value="#7fb069"
+               aria-label="{{localize 'PHASECLOCK.Settings.SeasonColorAria'}}">
         <span class="pc-row-actions">
           <button type="button" class="pc-mini-button" data-action="moveSeason" data-direction="-1"
-                  data-tooltip="Move season up" aria-label="Move season up"><i class="fa-solid fa-arrow-up"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.MoveSeasonUp'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.MoveSeasonUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
           <button type="button" class="pc-mini-button" data-action="moveSeason" data-direction="1"
-                  data-tooltip="Move season down" aria-label="Move season down"><i class="fa-solid fa-arrow-down"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.MoveSeasonDown'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.MoveSeasonDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
           <button type="button" class="pc-mini-button pc-danger" data-action="removeSeason"
-                  data-tooltip="Remove season" aria-label="Remove season"><i class="fa-solid fa-trash"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.RemoveSeason'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.RemoveSeason'}}"><i class="fa-solid fa-trash"></i></button>
         </span>
       </div>
     </template>
 
     <template data-month-template>
       <div class="pc-settings-row pc-month-row">
-        <input type="text" data-month-name value="Month" aria-label="Month name" placeholder="Month name">
-        <input type="text" data-month-abbr value="Mon" maxlength="3" aria-label="Month abbreviation" placeholder="Mon">
-        <input type="number" data-month-days value="30" min="1" step="1" aria-label="Days in month">
-        <select data-month-season aria-label="Month season">
-          <option value="">— None —</option>
+        <input type="text" data-month-name value="{{localize 'PHASECLOCK.Settings.MonthPlaceholder'}}"
+               aria-label="{{localize 'PHASECLOCK.Settings.MonthNameAria'}}"
+               placeholder="{{localize 'PHASECLOCK.Settings.MonthPlaceholder'}}">
+        <input type="text" data-month-abbr value="{{localize 'PHASECLOCK.Settings.MonthAbbrPlaceholder'}}" maxlength="3"
+               aria-label="{{localize 'PHASECLOCK.Settings.MonthAbbreviationAria'}}"
+               placeholder="{{localize 'PHASECLOCK.Settings.MonthAbbrPlaceholder'}}">
+        <input type="number" data-month-days value="30" min="1" step="1"
+               aria-label="{{localize 'PHASECLOCK.Settings.DaysInMonth'}}">
+        <select data-month-season aria-label="{{localize 'PHASECLOCK.Settings.MonthSeasonAria'}}">
+          <option value="">{{localize "PHASECLOCK.Common.None"}}</option>
         </select>
         <span class="pc-row-actions">
           <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="-1"
-                  data-tooltip="Move month up" aria-label="Move month up"><i class="fa-solid fa-arrow-up"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.MoveMonthUp'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.MoveMonthUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
           <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="1"
-                  data-tooltip="Move month down" aria-label="Move month down"><i class="fa-solid fa-arrow-down"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.MoveMonthDown'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.MoveMonthDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
           <button type="button" class="pc-mini-button pc-danger" data-action="removeMonth"
-                  data-tooltip="Remove month" aria-label="Remove month"><i class="fa-solid fa-trash"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.RemoveMonth'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.RemoveMonth'}}"><i class="fa-solid fa-trash"></i></button>
         </span>
       </div>
     </template>
 
     <template data-weekday-template>
       <div class="pc-settings-row pc-weekday-row" data-weekday-row>
-        <input type="text" data-weekday-name value="Day" aria-label="Weekday name" placeholder="Weekday name">
-        <label class="pc-check pc-weekday-custom" data-tooltip="Use a separate phase sequence for this weekday">
+        <input type="text" data-weekday-name value="{{localize 'PHASECLOCK.Settings.NewWeekday' number=8}}"
+               aria-label="{{localize 'PHASECLOCK.Settings.WeekdayNameAria'}}"
+               placeholder="{{localize 'PHASECLOCK.Settings.WeekdayNamePlaceholder'}}">
+        <label class="pc-check pc-weekday-custom"
+               data-tooltip="{{localize 'PHASECLOCK.Settings.CustomTooltip'}}">
           <input type="checkbox" data-weekday-custom>
-          <span>Custom</span>
+          <span>{{localize "PHASECLOCK.Common.Custom"}}</span>
         </label>
         <span class="pc-row-actions">
           <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="-1"
-                  data-tooltip="Move weekday up" aria-label="Move weekday up"><i class="fa-solid fa-arrow-up"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.MoveWeekdayUp'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.MoveWeekdayUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
           <button type="button" class="pc-mini-button" data-action="moveWeekday" data-direction="1"
-                  data-tooltip="Move weekday down" aria-label="Move weekday down"><i class="fa-solid fa-arrow-down"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.MoveWeekdayDown'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.MoveWeekdayDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
           <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekday"
-                  data-tooltip="Remove weekday" aria-label="Remove weekday"><i class="fa-solid fa-trash"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.RemoveWeekday'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.RemoveWeekday'}}"><i class="fa-solid fa-trash"></i></button>
         </span>
 
         <div class="pc-weekday-phase-editor" data-weekday-phase-editor hidden>
           <div class="pc-phase-editor-heading">
-            <span>Phases for this day</span>
-            <span class="pc-muted">Ordinary day · special days override</span>
+            <span>{{localize "PHASECLOCK.Settings.PhasesForThisDay"}}</span>
+            <span class="pc-muted">{{localize "PHASECLOCK.Settings.OrdinarySpecialOverride"}}</span>
           </div>
           <div class="pc-phase-rows" data-weekday-phase-rows>
             <div class="pc-phase-row">
               <input type="hidden" data-phase-id value="morning">
-              <input type="text" data-phase-name value="Morning" aria-label="Phase name" placeholder="Phase name">
-              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
-              <input type="color" data-phase-color value="#d9a441" aria-label="Phase color">
+              <input type="text" data-phase-name value="Morning"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+                     placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}">
+              <input type="color" data-phase-color value="#d9a441"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
-                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
-                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
               <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
-                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"><i class="fa-solid fa-trash"></i></button>
             </div>
             <div class="pc-phase-row">
               <input type="hidden" data-phase-id value="day">
-              <input type="text" data-phase-name value="Day" aria-label="Phase name" placeholder="Phase name">
-              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
-              <input type="color" data-phase-color value="#e6c96a" aria-label="Phase color">
+              <input type="text" data-phase-name value="Day"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+                     placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}">
+              <input type="color" data-phase-color value="#e6c96a"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
-                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
-                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
               <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
-                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"><i class="fa-solid fa-trash"></i></button>
             </div>
             <div class="pc-phase-row">
               <input type="hidden" data-phase-id value="afternoon">
-              <input type="text" data-phase-name value="Afternoon" aria-label="Phase name" placeholder="Phase name">
-              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
-              <input type="color" data-phase-color value="#d97a3c" aria-label="Phase color">
+              <input type="text" data-phase-name value="Afternoon"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+                     placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}">
+              <input type="color" data-phase-color value="#d97a3c"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
-                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
-                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
               <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
-                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"><i class="fa-solid fa-trash"></i></button>
             </div>
             <div class="pc-phase-row">
               <input type="hidden" data-phase-id value="evening">
-              <input type="text" data-phase-name value="Evening" aria-label="Phase name" placeholder="Phase name">
-              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
-              <input type="color" data-phase-color value="#91628f" aria-label="Phase color">
+              <input type="text" data-phase-name value="Evening"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+                     placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}">
+              <input type="color" data-phase-color value="#91628f"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
-                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
-                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
               <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
-                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"><i class="fa-solid fa-trash"></i></button>
             </div>
             <div class="pc-phase-row">
               <input type="hidden" data-phase-id value="night">
-              <input type="text" data-phase-name value="Night" aria-label="Phase name" placeholder="Phase name">
-              <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
-              <input type="color" data-phase-color value="#3f4f73" aria-label="Phase color">
+              <input type="text" data-phase-name value="Night"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+                     placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
+              <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}">
+              <input type="color" data-phase-color value="#3f4f73"
+                     aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
-                      data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
               <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
-                      data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
               <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
-                      data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+                      data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                      aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"><i class="fa-solid fa-trash"></i></button>
             </div>
           </div>
           <div class="pc-weekday-phase-buttons">
             <button type="button" class="pc-small-button" data-action="addWeekdayPhase">
-              <i class="fa-solid fa-plus"></i> Add phase
+              <i class="fa-solid fa-plus"></i> {{localize "PHASECLOCK.Settings.AddPhase"}}
             </button>
             <button type="button" class="pc-small-button" data-action="copyWeekdayPhases">
-              <i class="fa-solid fa-copy"></i> Copy default phases
+              <i class="fa-solid fa-copy"></i> {{localize "PHASECLOCK.Settings.CopyDefaultPhases"}}
             </button>
           </div>
         </div>
@@ -474,16 +612,23 @@
     <template data-phase-template>
       <div class="pc-settings-row pc-phase-row">
         <input type="hidden" data-phase-id value="">
-        <input type="text" data-phase-name value="Phase" aria-label="Phase name" placeholder="Phase name">
-        <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
-        <input type="color" data-phase-color value="#d9a441" aria-label="Phase color">
+        <input type="text" data-phase-name value="{{localize 'PHASECLOCK.Settings.PhasePlaceholder'}}"
+               aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+               placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
+        <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+               aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}">
+        <input type="color" data-phase-color value="#d9a441"
+               aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
         <span class="pc-row-actions">
           <button type="button" class="pc-mini-button" data-action="movePhase" data-direction="-1"
-                  data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
           <button type="button" class="pc-mini-button" data-action="movePhase" data-direction="1"
-                  data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
           <button type="button" class="pc-mini-button pc-danger" data-action="removePhase"
-                  data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"><i class="fa-solid fa-trash"></i></button>
         </span>
       </div>
     </template>
@@ -491,13 +636,19 @@
     <template data-moon-template>
       <div class="pc-settings-row pc-moon-row">
         <input type="hidden" data-moon-id value="">
-        <input type="text" data-moon-name value="Moon" aria-label="Moon name" placeholder="Moon name">
-        <input type="color" data-moon-color value="#e9e2c8" aria-label="Moon color">
-        <input type="number" data-moon-cycle value="29.5" min="0.01" step="0.1" aria-label="Cycle days">
-        <input type="number" data-moon-offset value="0" min="0" max="1" step="0.01" aria-label="Offset">
+        <input type="text" data-moon-name value="{{localize 'PHASECLOCK.Settings.MoonPlaceholder'}}"
+               aria-label="{{localize 'PHASECLOCK.Settings.MoonNameAria'}}"
+               placeholder="{{localize 'PHASECLOCK.Settings.MoonNamePlaceholder'}}">
+        <input type="color" data-moon-color value="#e9e2c8"
+               aria-label="{{localize 'PHASECLOCK.Settings.MoonColorAria'}}">
+        <input type="number" data-moon-cycle value="29.5" min="0.01" step="0.1"
+               aria-label="{{localize 'PHASECLOCK.Settings.CycleDaysAria'}}">
+        <input type="number" data-moon-offset value="0" min="0" max="1" step="0.01"
+               aria-label="{{localize 'PHASECLOCK.Settings.OffsetAria'}}">
         <span class="pc-row-actions">
           <button type="button" class="pc-mini-button pc-danger" data-action="removeMoon"
-                  data-tooltip="Remove moon" aria-label="Remove moon"><i class="fa-solid fa-trash"></i></button>
+                  data-tooltip="{{localize 'PHASECLOCK.Settings.RemoveMoon'}}"
+                  aria-label="{{localize 'PHASECLOCK.Settings.RemoveMoon'}}"><i class="fa-solid fa-trash"></i></button>
         </span>
       </div>
     </template>
@@ -505,23 +656,30 @@
     <template data-global-weekday-phase-template>
       <div class="pc-phase-row">
         <input type="hidden" data-phase-id value="">
-        <input type="text" data-phase-name value="Phase" aria-label="Phase name" placeholder="Phase name">
-        <input type="number" data-phase-length value="1" min="0.1" step="0.1" aria-label="Phase length">
-        <input type="color" data-phase-color value="#d9a441" aria-label="Phase color">
+        <input type="text" data-phase-name value="{{localize 'PHASECLOCK.Settings.PhasePlaceholder'}}"
+               aria-label="{{localize 'PHASECLOCK.Settings.PhaseNameAria'}}"
+               placeholder="{{localize 'PHASECLOCK.Settings.PhaseNamePlaceholder'}}">
+        <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+               aria-label="{{localize 'PHASECLOCK.Settings.PhaseLengthAria'}}">
+        <input type="color" data-phase-color value="#d9a441"
+               aria-label="{{localize 'PHASECLOCK.Settings.PhaseColor'}}">
         <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="-1"
-                data-tooltip="Move phase up" aria-label="Move phase up"><i class="fa-solid fa-arrow-up"></i></button>
+                data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"
+                aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseUp'}}"><i class="fa-solid fa-arrow-up"></i></button>
         <button type="button" class="pc-mini-button" data-action="moveWeekdayPhase" data-direction="1"
-                data-tooltip="Move phase down" aria-label="Move phase down"><i class="fa-solid fa-arrow-down"></i></button>
+                data-tooltip="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"
+                aria-label="{{localize 'PHASECLOCK.Settings.MovePhaseDown'}}"><i class="fa-solid fa-arrow-down"></i></button>
         <button type="button" class="pc-mini-button pc-danger" data-action="removeWeekdayPhase"
-                data-tooltip="Remove phase" aria-label="Remove phase"><i class="fa-solid fa-trash"></i></button>
+                data-tooltip="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"
+                aria-label="{{localize 'PHASECLOCK.Settings.RemovePhase'}}"><i class="fa-solid fa-trash"></i></button>
       </div>
     </template>
   </div>
 
   <footer class="pc-settings-footer">
-    <span class="pc-muted">Changes apply to every client when saved.</span>
+    <span class="pc-muted">{{localize "PHASECLOCK.Settings.FooterNote"}}</span>
     <button type="submit" class="pc-primary">
-      <i class="fa-solid fa-floppy-disk"></i> Save settings
+      <i class="fa-solid fa-floppy-disk"></i> {{localize "PHASECLOCK.Settings.SaveSettings"}}
     </button>
   </footer>
 </form>

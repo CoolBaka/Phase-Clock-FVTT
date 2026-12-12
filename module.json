@@ -2,7 +2,7 @@
   "id": "phase-clock",
   "title": "Phase Clock",
   "description": "A clockwork calendar with weighted day phases, custom calendars, seasons, moons, holidays, events, alarms, and a themeable clock UI.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371",
@@ -24,6 +24,11 @@
       "lang": "en",
       "name": "English",
       "path": "lang/en.json"
+    },
+    {
+      "lang": "ru",
+      "name": "Русский",
+      "path": "lang/ru.json"
     }
   ],
   "socket": true,

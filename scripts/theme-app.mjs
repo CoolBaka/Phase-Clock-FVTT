@@ -2,8 +2,56 @@ import { defaultTheme } from "./constants.mjs";
 import { normalizeTheme } from "./calendar-utils.mjs";
 import { applyTheme } from "./theme.mjs";
 import { phaseClockEngine } from "./engine.mjs";
+import {
+  getThemePreset,
+  listThemePresets,
+  resolveThemePreset
+} from "./theme-presets.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+const PRESET_LABEL_KEYS = Object.freeze({
+  default: "PHASECLOCK.Theme.Presets.Default",
+  cream: "PHASECLOCK.Theme.Presets.Cream",
+  summer: "PHASECLOCK.Theme.Presets.Summer",
+  winter: "PHASECLOCK.Theme.Presets.Winter",
+  autumn: "PHASECLOCK.Theme.Presets.Autumn",
+  spring: "PHASECLOCK.Theme.Presets.Spring",
+  custom: "PHASECLOCK.Theme.Presets.Custom",
+  "seasons-auto": "PHASECLOCK.Theme.Presets.SeasonsAuto"
+});
+
+function buildPresetOptions(selected) {
+  const builtin = [
+    "default",
+    "cream",
+    "summer",
+    "winter",
+    "autumn",
+    "spring"
+  ].map(id => ({
+    id,
+    label: game.i18n.localize(PRESET_LABEL_KEYS[id]),
+    selected: id === selected
+  }));
+  const external = listThemePresets()
+    .filter(preset => !preset.builtin)
+    .map(preset => ({
+      id: preset.id,
+      label: preset.label,
+      selected: preset.id === selected
+    }));
+  const special = ["custom", "seasons-auto"].map(id => ({
+    id,
+    label: game.i18n.localize(PRESET_LABEL_KEYS[id]),
+    selected: id === selected
+  }));
+  const options = [...builtin, ...external, ...special];
+  if ( selected && !options.some(option => option.id === selected) ) {
+    options.unshift({ id: selected, label: selected, selected: true });
+  }
+  return options;
+}
 
 export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static instance = null;
@@ -13,19 +61,20 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
     classes: ["phase-clock", "phase-clock-theme"],
     tag: "div",
     window: {
-      title: "Phase Clock — Theme",
+      title: "PHASECLOCK.Theme.WindowTitle",
       icon: "fa-solid fa-paintbrush",
       minimizable: true,
       resizable: true
     },
     position: {
-      width: 660,
-      height: 720,
+      width: 720,
+      height: 760,
       left: 260,
-      top: 70
+      top: 60
     },
     actions: {
-      resetTheme: PhaseClockThemeApp.#onResetTheme
+      resetTheme: PhaseClockThemeApp.#onResetTheme,
+      applyThemeForAll: PhaseClockThemeApp.#onApplyThemeForAll
     }
   };
 
@@ -46,9 +95,15 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
   }
 
   async _prepareContext(options) {
-    const theme = phaseClockEngine.theme;
+    const stored = phaseClockEngine.storedTheme;
+    const season = phaseClockEngine.getCurrentSeason();
+    const resolved = resolveThemePreset(stored, season);
+    const theme = { ...resolved, preset: stored.preset };
     return {
       theme,
+      isGM: game.user.isGM,
+      hasForcedTheme: Boolean(phaseClockEngine.forcedTheme),
+      presetOptions: buildPresetOptions(theme.preset),
       phasePalette: theme.phaseColors.map((color, index) => ({ index: index + 1, color }))
     };
   }
@@ -64,7 +119,18 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
       event.preventDefault();
       this.#save(form);
     });
-    form.addEventListener("input", () => {
+    form.addEventListener("input", event => {
+      if ( event.target.matches("[data-theme-preset]") ) return;
+      this.#markCustom(form);
+      this.#preview(form);
+      this.#updateOutputs(form);
+    });
+    form.addEventListener("change", event => {
+      if ( event.target.matches("[data-theme-preset]") ) {
+        this.#applyPreset(form, event.target.value);
+        return;
+      }
+      this.#markCustom(form);
       this.#preview(form);
       this.#updateOutputs(form);
     });
@@ -83,9 +149,17 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
     phaseClockEngine.applyCurrentTheme();
   }
 
-  #collectTheme(form) {
+  #markCustom(form) {
+    const select = form.querySelector("[data-theme-preset]");
+    if ( select && select.value !== "custom" ) select.value = "custom";
+  }
+
+  #collectTheme(form, overrides={}) {
     const color = name => form.querySelector(`[data-theme-color="${name}"]`)?.value;
+    const number = name => Number(form.querySelector(`[data-theme-number="${name}"]`)?.value);
+    const text = name => form.querySelector(`[data-theme-text="${name}"]`)?.value;
     return normalizeTheme({
+      preset: overrides.preset ?? form.querySelector("[data-theme-preset]")?.value,
       background: color("background"),
       panel: color("panel"),
       text: color("text"),
@@ -104,36 +178,88 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
       clockPointerOutline: color("clockPointerOutline"),
       clockEventBackground: color("clockEventBackground"),
       dayBorder: color("dayBorder"),
-      panelOpacity: Number(form.querySelector("[data-theme-number=\"panelOpacity\"]")?.value),
-      blur: Number(form.querySelector("[data-theme-number=\"blur\"]")?.value),
-      radius: Number(form.querySelector("[data-theme-number=\"radius\"]")?.value),
-      clockOpacity: Number(form.querySelector("[data-theme-number=\"clockOpacity\"]")?.value),
-      clockFaceOpacity: Number(form.querySelector("[data-theme-number=\"clockFaceOpacity\"]")?.value),
-      wedgeOpacity: Number(form.querySelector("[data-theme-number=\"wedgeOpacity\"]")?.value),
-      innerFaceOpacity: Number(form.querySelector("[data-theme-number=\"innerFaceOpacity\"]")?.value),
-      clockRimOpacity: Number(form.querySelector("[data-theme-number=\"clockRimOpacity\"]")?.value),
-      clockBorderOpacity: Number(form.querySelector("[data-theme-number=\"clockBorderOpacity\"]")?.value),
-      clockTextOpacity: Number(form.querySelector("[data-theme-number=\"clockTextOpacity\"]")?.value),
-      clockPointerOpacity: Number(form.querySelector("[data-theme-number=\"clockPointerOpacity\"]")?.value),
-      clockMoonOpacity: Number(form.querySelector("[data-theme-number=\"clockMoonOpacity\"]")?.value),
-      clockEventOpacity: Number(form.querySelector("[data-theme-number=\"clockEventOpacity\"]")?.value),
-      dayBorderOpacity: Number(form.querySelector("[data-theme-number=\"dayBorderOpacity\"]")?.value),
-      fontPrimary: form.querySelector("[data-theme-text=\"fontPrimary\"]")?.value,
-      fontHeading: form.querySelector("[data-theme-text=\"fontHeading\"]")?.value,
-      clockFont: form.querySelector("[data-theme-text=\"clockFont\"]")?.value,
+      calendarBackground: color("calendarBackground"),
+      calendarDayBackground: color("calendarDayBackground"),
+      headerBackground: color("headerBackground"),
+      headerText: color("headerText"),
+      weekdayColor: color("weekdayColor"),
+      eventColor: color("eventColor"),
+      specialDayColor: color("specialDayColor"),
+      currentDayColor: color("currentDayColor"),
+      panelOpacity: number("panelOpacity"),
+      calendarBackgroundOpacity: number("calendarBackgroundOpacity"),
+      calendarDayBackgroundOpacity: number("calendarDayBackgroundOpacity"),
+      headerBackgroundOpacity: number("headerBackgroundOpacity"),
+      headerTextOpacity: number("headerTextOpacity"),
+      weekdayOpacity: number("weekdayOpacity"),
+      eventOpacity: number("eventOpacity"),
+      specialDayOpacity: number("specialDayOpacity"),
+      currentDayOpacity: number("currentDayOpacity"),
+      blur: number("blur"),
+      radius: number("radius"),
+      clockOpacity: number("clockOpacity"),
+      clockFaceOpacity: number("clockFaceOpacity"),
+      wedgeOpacity: number("wedgeOpacity"),
+      innerFaceOpacity: number("innerFaceOpacity"),
+      clockRimOpacity: number("clockRimOpacity"),
+      clockBorderOpacity: number("clockBorderOpacity"),
+      clockTextOpacity: number("clockTextOpacity"),
+      clockPointerOpacity: number("clockPointerOpacity"),
+      clockMoonOpacity: number("clockMoonOpacity"),
+      clockEventOpacity: number("clockEventOpacity"),
+      dayBorderOpacity: number("dayBorderOpacity"),
+      fontPrimary: text("fontPrimary"),
+      fontHeading: text("fontHeading"),
+      clockFont: text("clockFont"),
+      calendarFont: text("calendarFont"),
+      calendarHeadingFont: text("calendarHeadingFont"),
+      weekdayFont: text("weekdayFont"),
       phaseColors: Array.from(form.querySelectorAll("[data-theme-phase-color]")).map(input => input.value)
     });
   }
 
   #preview(form) {
-    applyTheme(this.#collectTheme(form));
+    const theme = this.#collectTheme(form);
+    applyTheme(theme, phaseClockEngine.getCurrentSeason());
+  }
+
+  #populateForm(form, theme) {
+    for ( const [name, value] of Object.entries(theme) ) {
+      if ( ["preset", "resolvedPreset", "phaseColors"].includes(name) ) continue;
+      const input = form.querySelector(
+        `[data-theme-color="${name}"], [data-theme-number="${name}"], [data-theme-text="${name}"]`);
+      if ( input ) input.value = value;
+    }
+    form.querySelectorAll("[data-theme-phase-color]").forEach((input, index) => {
+      input.value = theme.phaseColors[index % theme.phaseColors.length];
+    });
+    const preset = form.querySelector("[data-theme-preset]");
+    if ( preset ) preset.value = theme.preset;
+  }
+
+  #applyPreset(form, presetId) {
+    let theme;
+    if ( presetId === "custom" ) {
+      theme = this.#collectTheme(form, { preset: "custom" });
+    }
+    else if ( presetId === "seasons-auto" ) {
+      theme = resolveThemePreset({ preset: "seasons-auto" }, phaseClockEngine.getCurrentSeason());
+      theme.preset = "seasons-auto";
+    }
+    else {
+      theme = getThemePreset(presetId);
+    }
+    if ( !theme ) return;
+    this.#populateForm(form, theme);
+    this.#preview(form);
+    this.#updateOutputs(form);
   }
 
   async #save(form) {
     try {
       const theme = await phaseClockEngine.saveTheme(this.#collectTheme(form));
-      applyTheme(theme);
-      ui.notifications.info("Theme saved for this client.");
+      applyTheme(theme, phaseClockEngine.getCurrentSeason());
+      ui.notifications.info(game.i18n.localize("PHASECLOCK.Theme.Saved"));
     }
     catch ( error ) {
       console.error("Phase Clock | Failed to save theme", error);
@@ -145,17 +271,34 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
     const defaults = defaultTheme();
     const form = this.element.querySelector("[data-theme-form]");
     if ( !form ) return;
-    for ( const [name, value] of Object.entries(defaults) ) {
-      if ( name === "phaseColors" ) continue;
-      const input = form.querySelector(
-        `[data-theme-color="${name}"], [data-theme-number="${name}"], [data-theme-text="${name}"]`);
-      if ( input ) input.value = value;
-    }
-    form.querySelectorAll("[data-theme-phase-color]").forEach((input, index) => {
-      input.value = defaults.phaseColors[index % defaults.phaseColors.length];
-    });
+    this.#populateForm(form, defaults);
     this.#preview(form);
     this.#updateOutputs(form);
-    ui.notifications.info("Default theme loaded. Save the theme to keep it.");
+    ui.notifications.info(game.i18n.localize("PHASECLOCK.Theme.DefaultLoaded"));
+  }
+
+  static async #onApplyThemeForAll() {
+    if ( !game.user.isGM ) {
+      ui.notifications.warn(game.i18n.localize("PHASECLOCK.Theme.GMOnly"));
+      return;
+    }
+    const form = this.element.querySelector("[data-theme-form]");
+    if ( !form ) return;
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("PHASECLOCK.Theme.ApplyForAllTitle") },
+      content: `<p>${foundry.utils.escapeHTML(game.i18n.localize("PHASECLOCK.Theme.ApplyForAllConfirm"))}</p>`,
+      yes: { icon: "fa-solid fa-users", label: game.i18n.localize("PHASECLOCK.Theme.ApplyForAll") },
+      no: { icon: "fa-solid fa-xmark", label: game.i18n.localize("PHASECLOCK.Common.Cancel") }
+    });
+    if ( !confirmed ) return;
+    try {
+      const theme = await phaseClockEngine.setThemeForAll(this.#collectTheme(form));
+      applyTheme(theme, phaseClockEngine.getCurrentSeason());
+      ui.notifications.info(game.i18n.localize("PHASECLOCK.Theme.AppliedForAll"));
+    }
+    catch ( error ) {
+      console.error("Phase Clock | Failed to apply theme for all clients", error);
+      ui.notifications.error(error.message);
+    }
   }
 }

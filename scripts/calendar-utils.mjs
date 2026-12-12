@@ -4,7 +4,8 @@ import {
   DEFAULT_THEME,
   MOON_PHASE_NAMES,
   PHASE_PALETTE,
-  SEASON_PALETTE
+  SEASON_PALETTE,
+  SEASON_THEME_IDS
 } from "./constants.mjs";
 
 /* -------------------------------------------------------------------------- */
@@ -98,6 +99,11 @@ function normalizePhases(phases, fallback=DEFAULT_CALENDAR.phases) {
   });
 }
 
+function inferThemeSeason(id, name) {
+  const text = `${id ?? ""} ${name ?? ""}`.toLowerCase();
+  return SEASON_THEME_IDS.find(season => text.includes(season)) ?? "";
+}
+
 function normalizeSeasons(raw) {
   const source = Array.isArray(raw) ? raw : DEFAULT_SEASONS;
   const usedIds = new Set();
@@ -108,12 +114,17 @@ function normalizeSeasons(raw) {
     let count = 2;
     while ( usedIds.has(id) ) id = `${baseId}-${count++}`;
     usedIds.add(id);
+    const requestedTheme = String(season.themeSeason ?? "").trim().toLowerCase();
+    const hasThemeChoice = Object.prototype.hasOwnProperty.call(season, "themeSeason");
     return {
       id,
       name: String(season.name ?? `Season ${index + 1}`).trim() || `Season ${index + 1}`,
       icon: safeIconClass(season.icon,
         DEFAULT_SEASONS[index % DEFAULT_SEASONS.length]?.icon ?? "fa-solid fa-leaf"),
-      color: safeColor(season.color, SEASON_PALETTE[index % SEASON_PALETTE.length])
+      color: safeColor(season.color, SEASON_PALETTE[index % SEASON_PALETTE.length]),
+      themeSeason: SEASON_THEME_IDS.includes(requestedTheme)
+        ? requestedTheme
+        : (hasThemeChoice ? "" : inferThemeSeason(id, season.name))
     };
   });
 }
@@ -260,7 +271,9 @@ export function normalizeTheme(raw) {
   const colors = source.phaseColors;
   const opacity = (value, fallback) => clamp(
     Number.isFinite(Number(value)) ? Number(value) : fallback, 0, 1);
+  const preset = String(source.preset ?? "custom").trim();
   return {
+    preset: /^[a-z][a-z0-9-]*$/i.test(preset) ? preset : "custom",
     background: safeColor(source.background, DEFAULT_THEME.background),
     panel: safeColor(source.panel, DEFAULT_THEME.panel),
     text: safeColor(source.text, DEFAULT_THEME.text),
@@ -279,8 +292,25 @@ export function normalizeTheme(raw) {
     clockPointerOutline: safeColor(source.clockPointerOutline, DEFAULT_THEME.clockPointerOutline),
     clockEventBackground: safeColor(source.clockEventBackground, DEFAULT_THEME.clockEventBackground),
     dayBorder: safeColor(source.dayBorder, DEFAULT_THEME.dayBorder),
+    calendarBackground: safeColor(source.calendarBackground, DEFAULT_THEME.calendarBackground),
+    calendarDayBackground: safeColor(source.calendarDayBackground, DEFAULT_THEME.calendarDayBackground),
+    headerBackground: safeColor(source.headerBackground, DEFAULT_THEME.headerBackground),
+    headerText: safeColor(source.headerText, DEFAULT_THEME.headerText),
+    weekdayColor: safeColor(source.weekdayColor, DEFAULT_THEME.weekdayColor),
+    eventColor: safeColor(source.eventColor, DEFAULT_THEME.eventColor),
+    specialDayColor: safeColor(source.specialDayColor, DEFAULT_THEME.specialDayColor),
+    currentDayColor: safeColor(source.currentDayColor, DEFAULT_THEME.currentDayColor),
     panelOpacity: clamp(Number.isFinite(Number(source.panelOpacity))
-      ? Number(source.panelOpacity) : DEFAULT_THEME.panelOpacity, 0.15, 1),
+      ? Number(source.panelOpacity) : DEFAULT_THEME.panelOpacity, 0, 1),
+    calendarBackgroundOpacity: opacity(source.calendarBackgroundOpacity, DEFAULT_THEME.calendarBackgroundOpacity),
+    calendarDayBackgroundOpacity: opacity(source.calendarDayBackgroundOpacity,
+      DEFAULT_THEME.calendarDayBackgroundOpacity),
+    headerBackgroundOpacity: opacity(source.headerBackgroundOpacity, DEFAULT_THEME.headerBackgroundOpacity),
+    headerTextOpacity: opacity(source.headerTextOpacity, DEFAULT_THEME.headerTextOpacity),
+    weekdayOpacity: opacity(source.weekdayOpacity, DEFAULT_THEME.weekdayOpacity),
+    eventOpacity: opacity(source.eventOpacity, DEFAULT_THEME.eventOpacity),
+    specialDayOpacity: opacity(source.specialDayOpacity, DEFAULT_THEME.specialDayOpacity),
+    currentDayOpacity: opacity(source.currentDayOpacity, DEFAULT_THEME.currentDayOpacity),
     blur: clamp(asInteger(source.blur, DEFAULT_THEME.blur), 0, 30),
     radius: clamp(asInteger(source.radius, DEFAULT_THEME.radius), 0, 30),
     clockOpacity: opacity(source.clockOpacity, DEFAULT_THEME.clockOpacity),
@@ -297,6 +327,9 @@ export function normalizeTheme(raw) {
     fontPrimary: String(source.fontPrimary ?? DEFAULT_THEME.fontPrimary),
     fontHeading: String(source.fontHeading ?? DEFAULT_THEME.fontHeading),
     clockFont: String(source.clockFont ?? DEFAULT_THEME.clockFont),
+    calendarFont: String(source.calendarFont ?? DEFAULT_THEME.calendarFont),
+    calendarHeadingFont: String(source.calendarHeadingFont ?? DEFAULT_THEME.calendarHeadingFont),
+    weekdayFont: String(source.weekdayFont ?? DEFAULT_THEME.weekdayFont),
     phaseColors: (Array.isArray(colors) && colors.length ? colors : DEFAULT_THEME.phaseColors)
       .map((color, index) => safeColor(color, PHASE_PALETTE[index % PHASE_PALETTE.length]))
   };
@@ -740,16 +773,22 @@ export function getEventPhaseNames(calendar, specialDays, event, absoluteDay) {
 }
 
 export function formatRepeat(calendar, event) {
+  const i18n = globalThis.game?.i18n;
+  const localize = (key, fallback, data) => i18n
+    ? (data ? i18n.format(key, data) : i18n.localize(key))
+    : fallback;
   switch ( event.repeat?.type ?? "none" ) {
     case "days":
-      return `Every ${Math.max(1, asInteger(event.repeat.interval, 1))} days`;
+      return localize("PHASECLOCK.Calendar.RepeatEveryDays",
+        `Every ${Math.max(1, asInteger(event.repeat.interval, 1))} days`,
+        { count: Math.max(1, asInteger(event.repeat.interval, 1)) });
     case "weekly":
-      return "Weekly";
+      return localize("PHASECLOCK.Calendar.RepeatWeekly", "Weekly");
     case "monthly":
-      return "Monthly";
+      return localize("PHASECLOCK.Calendar.RepeatMonthly", "Monthly");
     case "yearly":
-      return "Yearly";
+      return localize("PHASECLOCK.Calendar.RepeatYearly", "Yearly");
     default:
-      return "Once";
+      return localize("PHASECLOCK.Calendar.RepeatOnce", "Once");
   }
 }

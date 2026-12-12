@@ -43,7 +43,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     classes: ["phase-clock", "phase-clock-calendar"],
     tag: "div",
     window: {
-      title: "Phase Clock Calendar",
+      title: "PHASECLOCK.Calendar.WindowTitle",
       icon: "fa-solid fa-calendar-days",
       minimizable: true,
       resizable: false
@@ -137,7 +137,11 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const dayEvents = getEventsForDate(calendar, events, cellDate);
       const dayMoons = calendar.moons.map(moon => {
         const view = getMoonView(moon, absoluteDay, CALENDAR_MOON_DAY_FRACTION);
-        const tooltip = `${view.name}: ${view.phaseName} (${view.illuminationPercent}% illuminated)`;
+        const tooltip = game.i18n.format("PHASECLOCK.Calendar.MoonTooltip", {
+          moon: view.name,
+          phase: view.phaseName,
+          percent: view.illuminationPercent
+        });
         return {
           id: view.id,
           tooltip,
@@ -171,17 +175,27 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selected: absoluteDay === this.#selectedDay,
         current: absoluteDay === state.day,
         specialName: special?.name ?? "",
-        specialTooltip: special ? `Special day: ${special.name}` : "",
+        specialTooltip: special
+          ? game.i18n.format("PHASECLOCK.Calendar.SpecialTooltip", { name: special.name })
+          : "",
         weeklySchedule: schedule.source === "weekday",
-        weeklyTooltip: schedule.source === "weekday" ? `${schedule.weekdayName} weekly schedule` : "",
+        weeklyTooltip: schedule.source === "weekday"
+          ? game.i18n.format("PHASECLOCK.Calendar.WeeklyTooltip", { weekday: schedule.weekdayName })
+          : "",
         moons: dayMoons,
         events: cellEvents,
         hasMarkers: Boolean(special) || schedule.source === "weekday" || cellEvents.length > 0,
         title: [
           formatDateLong(calendar, absoluteDay),
-          schedule.source === "weekday" ? `${schedule.weekdayName} weekly schedule` : "",
-          special ? `Special: ${special.name}` : "",
-          dayEvents.length ? `${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}` : ""
+          schedule.source === "weekday"
+            ? game.i18n.format("PHASECLOCK.Calendar.WeeklyTooltip", { weekday: schedule.weekdayName })
+            : "",
+          special ? game.i18n.format("PHASECLOCK.Calendar.SpecialPrefix", { name: special.name }) : "",
+          dayEvents.length
+            ? game.i18n.format(
+              dayEvents.length === 1 ? "PHASECLOCK.Calendar.EventCountOne" : "PHASECLOCK.Calendar.EventCountMany",
+              { count: dayEvents.length })
+            : ""
         ].filter(Boolean).join(" · ")
       });
     }
@@ -205,10 +219,13 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isGM: game.user.isGM,
       hasSelection: this.#selectedDay !== null,
       noteDisabled: this.#selectedDay === null,
-      noteTooltip: this.#selectedDay === null ? "Select a day first" : "Open the selected day",
+      noteTooltip: this.#selectedDay === null
+        ? game.i18n.localize("PHASECLOCK.Calendar.NoteSelectTooltip")
+        : game.i18n.localize("PHASECLOCK.Calendar.NoteTooltip"),
       hourglassDisabled: this.#selectedDay === null,
       hourglassTooltip: this.#selectedDay === null
-        ? "Select a day first" : "Travel to the first phase of the selected day",
+        ? game.i18n.localize("PHASECLOCK.Calendar.HourglassSelectTooltip")
+        : game.i18n.localize("PHASECLOCK.Calendar.HourglassTooltip"),
       dayPanelOpen: this.#dayPanelOpen,
       noteActive: this.#dayPanelOpen,
       panel
@@ -229,10 +246,12 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const schedule = {
       type: layout.source,
       label: layout.source === "special"
-        ? `Special: ${layout.special?.name ?? "Day"}`
+        ? game.i18n.format("PHASECLOCK.Calendar.ScheduleSpecial", {
+          name: layout.special?.name ?? game.i18n.localize("PHASECLOCK.Calendar.SpecialDayFallback")
+        })
         : layout.source === "weekday"
-          ? `${layout.weekdayName} weekly schedule`
-          : "Default day phases",
+          ? game.i18n.format("PHASECLOCK.Calendar.ScheduleWeekly", { weekday: layout.weekdayName })
+          : game.i18n.localize("PHASECLOCK.Calendar.ScheduleDefault"),
       icon: layout.source === "special"
         ? "fa-solid fa-star"
         : layout.source === "weekday"
@@ -300,10 +319,14 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         checked: draftPhases.includes(phase.id)
       })),
       repeatOptions: [
-        { value: "days", label: "Every X days", selected: repeatType === "days" },
-        { value: "weekly", label: "Weekly", selected: repeatType === "weekly" },
-        { value: "monthly", label: "Monthly", selected: repeatType === "monthly" },
-        { value: "yearly", label: "Yearly", selected: repeatType === "yearly" }
+        {
+          value: "days",
+          label: game.i18n.format("PHASECLOCK.Calendar.RepeatEveryDays", { count: repeatInterval }),
+          selected: repeatType === "days"
+        },
+        { value: "weekly", label: game.i18n.localize("PHASECLOCK.Calendar.RepeatWeekly"), selected: repeatType === "weekly" },
+        { value: "monthly", label: game.i18n.localize("PHASECLOCK.Calendar.RepeatMonthly"), selected: repeatType === "monthly" },
+        { value: "yearly", label: game.i18n.localize("PHASECLOCK.Calendar.RepeatYearly"), selected: repeatType === "yearly" }
       ]
     };
   }
@@ -422,7 +445,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onToggleDayPanel() {
     if ( this.#selectedDay === null ) {
-      ui.notifications.info("Select a day in the calendar first.");
+      ui.notifications.info(game.i18n.localize("PHASECLOCK.Calendar.SelectDayFirst"));
       return;
     }
     this.#dayPanelOpen = !this.#dayPanelOpen;
@@ -448,7 +471,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const fragment = template.content.cloneNode(true);
     const row = fragment.querySelector(".pc-phase-row");
     const count = rows.querySelectorAll(".pc-phase-row").length + 1;
-    row.querySelector("[data-phase-name]").value = `Phase ${count}`;
+    row.querySelector("[data-phase-name]").value = game.i18n.format("PHASECLOCK.Settings.NewPhase", { number: count });
     const theme = phaseClockEngine.theme;
     row.querySelector("[data-phase-color]").value = safeColor(
       theme.phaseColors[(count - 1) % theme.phaseColors.length],
@@ -462,7 +485,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const rows = editor?.querySelector("[data-special-phase-rows]");
     if ( !rows ) return;
     if ( rows.querySelectorAll(".pc-phase-row").length <= 1 ) {
-      ui.notifications.warn("A day must have at least one phase.");
+      ui.notifications.warn(game.i18n.localize("PHASECLOCK.Calendar.DayNeedsPhase"));
       return;
     }
     target.closest(".pc-phase-row")?.remove();
@@ -484,7 +507,8 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const rows = this.element.querySelectorAll("[data-special-phase-rows] .pc-phase-row");
     return Array.from(rows).map((row, index) => ({
       id: row.querySelector("[data-phase-id]")?.value?.trim() || "",
-      name: row.querySelector("[data-phase-name]")?.value?.trim() || `Phase ${index + 1}`,
+      name: row.querySelector("[data-phase-name]")?.value?.trim()
+        || game.i18n.format("PHASECLOCK.Settings.NewPhase", { number: index + 1 }),
       length: Math.max(0.1, Number(row.querySelector("[data-phase-length]")?.value) || 1),
       color: safeColor(row.querySelector("[data-phase-color]")?.value,
         PHASE_PALETTE[index % PHASE_PALETTE.length])
@@ -498,12 +522,12 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const name = form.querySelector("[data-event-name]")?.value?.trim() ?? "";
     const description = form.querySelector("[data-event-description]")?.value?.trim() ?? "";
     if ( !name && !description ) {
-      ui.notifications.warn("Enter an event name or description before saving.");
+      ui.notifications.warn(game.i18n.localize("PHASECLOCK.Calendar.EnterEventName"));
       return false;
     }
     const phases = Array.from(form.querySelectorAll("[data-event-phase]:checked")).map(input => input.value);
     if ( !phases.length ) {
-      ui.notifications.warn("Select at least one phase for the event.");
+      ui.notifications.warn(game.i18n.localize("PHASECLOCK.Calendar.SelectEventPhase"));
       return false;
     }
 
@@ -526,7 +550,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onSaveDay() {
     if ( !game.user.isGM ) {
-      ui.notifications.warn("Only a GM can edit special days and events.");
+      ui.notifications.warn(game.i18n.localize("PHASECLOCK.Calendar.OnlyGMEdit"));
       return;
     }
     const panel = this.element.querySelector("[data-day-panel]");
@@ -541,11 +565,12 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       (specialId && entry.id === specialId) || compareSpecialToDate(entry, selectedDate));
 
     if ( makeSpecial ) {
-      const name = panel.querySelector("[data-special-name]")?.value?.trim() || "Special Day";
+      const name = panel.querySelector("[data-special-name]")?.value?.trim()
+        || game.i18n.localize("PHASECLOCK.Calendar.SpecialDayFallback");
       const repeatYearly = panel.querySelector("[data-special-yearly]")?.checked !== false;
       const phases = this.#readSpecialPhases();
       if ( !phases.length ) {
-        ui.notifications.warn("A special day needs at least one phase.");
+        ui.notifications.warn(game.i18n.localize("PHASECLOCK.Calendar.SpecialNeedsPhase"));
         return;
       }
       const special = {
@@ -632,12 +657,23 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const id = target.dataset.eventId;
     const found = phaseClockEngine.events.find(entry => entry.id === id);
     if ( !found ) return;
+    const recurring = found.repeat?.type !== "none"
+      ? game.i18n.localize("PHASECLOCK.Calendar.DeleteEventRecurring")
+      : "";
     const confirmed = await foundry.applications.api.DialogV2.confirm({
-      window: { title: "Delete Event" },
-      content: `<p>Delete the event <strong>${escape(getEventLabel(found))}</strong>?`
-        + `${found.repeat?.type !== "none" ? " This removes the whole repeating series." : ""}</p>`,
-      yes: { icon: "fa-solid fa-trash", label: "Delete" },
-      no: { icon: "fa-solid fa-xmark", label: "Cancel" }
+      window: { title: game.i18n.localize("PHASECLOCK.Calendar.DeleteEventTitle") },
+      content: `<p>${game.i18n.format("PHASECLOCK.Calendar.DeleteEventConfirm", {
+        name: escape(getEventLabel(found)),
+        recurring
+      })}</p>`,
+      yes: {
+        icon: "fa-solid fa-trash",
+        label: game.i18n.localize("PHASECLOCK.Common.Delete")
+      },
+      no: {
+        icon: "fa-solid fa-xmark",
+        label: game.i18n.localize("PHASECLOCK.Common.Cancel")
+      }
     });
     if ( !confirmed ) return;
 
@@ -659,7 +695,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onJumpToSelected() {
     if ( this.#selectedDay === null ) {
-      ui.notifications.info("Select a day in the calendar first.");
+      ui.notifications.info(game.i18n.localize("PHASECLOCK.Calendar.SelectDayFirst"));
       return;
     }
     try {

@@ -28,7 +28,17 @@ modules and systems.
   - Optional chat alarms.
   - One-time, every-X-days, weekly, monthly, and yearly repetition.
   - Alarm de-duplication across reloads and re-entry.
-- A client-side theme editor for colors, fonts, opacity, blur, and corner radius.
+- A client-side theme editor with presets, colors, fonts, opacity, blur, and corner radius.
+  - Built-in themes: Default, Cream, Summer, Winter, Autumn, and Spring.
+  - **Seasons-Auto** follows the current in-game season through each season's
+    **Auto-theme as** setting.
+  - Calendar background, day-tile background, header background, header text, weekday
+    text, event markers, special-day markers, and the current-day marker each have
+    their own color and transparency controls.
+  - Separate calendar body, calendar heading, and weekday fonts.
+  - A GM can apply the selected theme to every client. The choice is stored as a world
+    setting and replaces each client's local theme whenever that client connects.
+- English and Russian localization.
 - A clock button in Foundry's left scene-control bar.
 - The clock opens automatically after joining a world. It has no close button of its
   own; use the scene-control clock button to open or close it.
@@ -113,9 +123,13 @@ shown. If a date is also a special day, the special day's phases take precedence
 that date. This is useful for school schedules, where most days might be
 morning-school-afternoon-night while weekends use a longer day-off sequence.
 
-Season icons use Font Awesome classes such as `fa-solid fa-leaf`. If an icon class is
-invalid, the module falls back to a leaf icon. Removing a season clears that assignment
-from any month that used it.
+Season icons are chosen from a curated Font Awesome drop-down list. If an imported
+calendar contains an icon outside that list, the editor keeps it as a custom option.
+Each season also has an **Auto-theme as** choice (Spring, Summer, Autumn, Winter, or
+None). The **Seasons-Auto** theme preset uses this mapping to recolor the module for the
+current month's season. If no mapping is set, the preset falls back to Default. If an
+icon class is invalid, the module falls back to a leaf icon. Removing a season clears
+that assignment from any month that used it.
 
 Month abbreviations are limited to three characters and are used by the clock's date
 label. Full month names remain in the calendar header and long date labels.
@@ -132,6 +146,46 @@ The default calendar starts at **year 0**, and the default current date is
 **January 1, 2000**, phase 0. The default calendar is a fixed-length Gregorian-style
 calendar with a Sunday-first week.
 
+## Themes and appearance
+
+Open **Theme** from the calendar rail or **Game Settings → Phase Clock → Open Theme
+Settings**. Themes are stored per client unless a GM applies one for everyone.
+
+The preset drop-down contains:
+
+| Preset | Description |
+| --- | --- |
+| **Default (Current)** | The original dark Phase Clock palette. |
+| **Cream** | Warm parchment colors adapted from YAUS's Cream theme. |
+| **Summer** | Warm golden daylight palette. |
+| **Winter** | Cool blue night palette. |
+| **Autumn** | Dark amber and rust palette. |
+| **Spring** | Light green palette. |
+| **Custom** | Your own combination of every color, font, and opacity. |
+| **Seasons-Auto** | Uses the current season's **Auto-theme as** choice. |
+
+Selecting any preset fills every control, so it can be used as a starting point. Changing
+a color, font, or transparency automatically switches the preset to **Custom**.
+
+The calendar has its own appearance controls:
+
+- Calendar background color and transparency.
+- Day-tile background color and transparency.
+- Header background color and transparency.
+- Header text color and transparency.
+- Weekday color, transparency, and font.
+- Event color and transparency.
+- Special-day color and transparency.
+- Current-day marker color and transparency.
+- Calendar body and heading fonts.
+- Day-border color and opacity.
+
+**Apply for all clients** is visible to GMs. It saves the selected theme (including a
+fully custom theme) as a world setting. Every client receives it immediately, and each
+client's local theme is replaced with the GM's choice the next time that client connects.
+Players may still change their own theme afterwards; their change lasts until the next
+connection.
+
 ## Permissions
 
 - Calendar configuration is GM-only.
@@ -140,7 +194,9 @@ calendar with a Sunday-first week.
 - Time commands, event creation through the API, and moon changes made by a non-GM are
   relayed to a connected GM through a module socket and then written as world settings.
 - Themes are stored as a **client** setting, so each user can customize their own view.
-  A GM can also broadcast a theme to every client through the API.
+  A GM can apply a theme for every client through the Theme window or the API. The chosen
+  GM theme is stored in the world setting `themeForAll` and overrides each client's local
+  theme whenever that client connects.
 
 ## API
 
@@ -170,7 +226,7 @@ game.phaseClock.getCurrentPhases();
 // Array of every phase for the current day. Exactly one has current: true.
 
 game.phaseClock.getCurrentSeason();
-// { id, name, icon, color } for the current month's season, or null.
+// { id, name, icon, color, themeSeason } for the current month's season, or null.
 
 game.phaseClock.getCalendar();
 game.phaseClock.getSpecialDays();
@@ -262,39 +318,130 @@ Themes use the same shape as the client theme editor. Any missing field falls ba
 the default theme. All methods accept a full or partial theme object.
 
 ```js
-game.phaseClock.getTheme();
+game.phaseClock.getTheme();          // saved/local theme, including preset
+game.phaseClock.getResolvedTheme(); // effective colors after preset/season resolution
+```
 
-// Change only this client's theme.
-await game.phaseClock.setTheme({ accent: "#5fa8d3" });
+Built-in presets are available by id, so a system can apply one directly:
 
-// Change every connected client's theme (GM only). Each client persists it locally.
-await game.phaseClock.setThemeForAll({
+```js
+await game.phaseClock.setTheme("cream");
+await game.phaseClock.setTheme("seasons-auto");
+```
+
+A partial custom theme still works; unspecified fields keep their defaults:
+
+```js
+await game.phaseClock.setTheme({
+  preset: "custom",
   accent: "#5fa8d3",
   pointer: "#5fa8d3",
-  clockRim: "#0b0a08",
-  clockText: "#e8f4ff",
-  clockBorder: "#3b5a73",
-  clockFont: "Signika, sans-serif",
-  clockOpacity: 0.94,
-  clockBorderOpacity: 0.55,
-  dayBorder: "#5fa8d3",
-  dayBorderOpacity: 0.35
+  calendarBackground: "#10203a",
+  calendarBackgroundOpacity: 0.85,
+  calendarDayBackground: "#1c2c46",
+  calendarDayBackgroundOpacity: 0.7,
+  headerBackground: "#162844",
+  headerBackgroundOpacity: 0.95,
+  headerText: "#e8f4ff",
+  headerTextOpacity: 1,
+  weekdayColor: "#9fc4e8",
+  weekdayOpacity: 0.85,
+  eventColor: "#ffb86b",
+  specialDayColor: "#f6d365",
+  currentDayColor: "#5fa8d3",
+  calendarFont: "Signika, sans-serif",
+  calendarHeadingFont: "Modesto Condensed, Signika, serif",
+  weekdayFont: "Modesto Condensed, Signika, serif"
 });
+```
 
+To share a theme with every client (GM only):
+
+```js
+await game.phaseClock.setThemeForAll(mySystemTheme);
+await game.phaseClock.clearThemeForAll(); // stop forcing a GM theme on connect
 await game.phaseClock.broadcastTheme(mySystemTheme); // alias for setThemeForAll
 await game.phaseClock.resetTheme();                  // this client
 await game.phaseClock.resetThemeForAll();            // every client (GM only)
 ```
 
-`setThemeForAll` saves the theme for the GM and emits it over the module socket. Each
-receiving client stores it as their own client theme, so a system can apply a shared
-look on ready without overwriting the world's calendar data.
+`setThemeForAll` saves the theme locally for the GM, stores it in the world setting
+`themeForAll`, and emits it over the module socket. Every client applies it immediately.
+On the next connection, each client's local theme is replaced with the stored world theme.
+Players can still customize their own theme afterwards. This makes it safe for a system
+to call `setThemeForAll` when the GM wants a shared look, without touching calendar data.
+
+#### Importing a theme from another module or system
+
+`getTheme()` returns a complete JSON-safe object. Export that object, pass it to
+`setTheme()`, or register it as a reusable preset:
+
+```js
+// A module can ship a complete palette and register it on init/ready.
+game.phaseClock.registerThemePreset("my-system-theme", {
+  background: "#101820",
+  panel: "#182430",
+  text: "#f7f2e8",
+  muted: "#a8b0bc",
+  accent: "#f2aa4c",
+  border: "#39506b",
+  calendarBackground: "#101820",
+  calendarDayBackground: "#182430",
+  headerBackground: "#182430",
+  headerText: "#f7f2e8",
+  weekdayColor: "#a8b0bc",
+  eventColor: "#ff9f68",
+  specialDayColor: "#f2aa4c",
+  currentDayColor: "#f2aa4c",
+  clockFace: "#0c141c",
+  clockRim: "#060a10",
+  innerFace: "#182430",
+  pointer: "#f2aa4c",
+  clockText: "#f7f2e8",
+  clockMuted: "#a8b0bc",
+  clockAccent: "#f2aa4c",
+  clockBorder: "#39506b",
+  phaseColors: ["#f2aa4c", "#8fb8d8", "#c97b4a", "#7fb069"]
+}, { label: "My System" });
+
+await game.phaseClock.setTheme("my-system-theme");
+
+// Copy another world/client theme.
+const exported = game.phaseClock.getTheme();
+await game.phaseClock.setTheme(exported);
+
+// List every built-in and registered preset.
+game.phaseClock.getThemePresets();
+game.phaseClock.getThemePreset("cream");
+game.phaseClock.unregisterThemePreset("my-system-theme");
+```
+
+Registered presets live for the current session. A system should register its preset
+again whenever the world loads. See `scripts/theme-presets.mjs` for the complete built-in
+palette definitions.
 
 Clock-specific theme fields include text, muted text, highlight, border, face, rim,
 inner half-disc, pointer, pointer outline, moon shadow, and event marker background
 colors. The clock also has its own font and individual opacities for the overall HUD,
 outer face, wedges, inner half-disc, rim, detail borders, text, pointer, moons, and event
-markers. Calendar day borders use `dayBorder` and `dayBorderOpacity`.
+markers.
+
+Calendar-specific fields include:
+
+- `calendarBackground`, `calendarBackgroundOpacity`
+- `calendarDayBackground`, `calendarDayBackgroundOpacity`
+- `headerBackground`, `headerBackgroundOpacity`
+- `headerText`, `headerTextOpacity`
+- `weekdayColor`, `weekdayOpacity`, `weekdayFont`
+- `eventColor`, `eventOpacity`
+- `specialDayColor`, `specialDayOpacity`
+- `currentDayColor`, `currentDayOpacity`
+- `calendarFont`, `calendarHeadingFont`
+- `dayBorder`, `dayBorderOpacity`
+
+The `preset` field stores `"default"`, `"cream"`, `"summer"`, `"winter"`, `"autumn"`,
+`"spring"`, `"custom"`, `"seasons-auto"`, or a registered external preset id. A theme
+without a `preset` field is treated as `"custom"`, so old saved themes keep their colors.
 
 ### UI helpers
 
@@ -333,6 +480,10 @@ its own copy of the phase list. `calendar.weekdayPhases` is an array aligned wit
 phase list for that weekday. Weekly lists are still ordinary days. Events refer to
 phase **ids**, not positions, so reordering the phases of a day does not silently change
 which phase an existing event belongs to.
+
+Each season stores `themeSeason` (`"spring"`, `"summer"`, `"autumn"`, `"winter"`, or
+`""`) for the **Seasons-Auto** theme preset. Existing calendars without this field infer
+it from the season id or name when possible.
 
 ## Development
 

@@ -8,9 +8,11 @@ const escapeHTML = value => String(value ?? "")
   .replaceAll("'", "&#39;");
 
 function chatContent(calendar, event, date, phaseName) {
+  const i18n = globalThis.game?.i18n;
+  const noDescription = i18n?.localize("PHASECLOCK.Common.NoDescription") ?? "(No description)";
   const name = String(event.name ?? "").trim();
   const label = name ? `${escapeHTML(name)} · ` : "";
-  const description = escapeHTML(event.description || "(No description)")
+  const description = escapeHTML(event.description || noDescription)
     .replace(/\n/g, "<br>");
   const phaseLabel = event.phases?.length ? ` · ${escapeHTML(phaseName)}` : "";
   return `<div class="phase-clock-chat-card">
@@ -83,7 +85,7 @@ export async function processAlarms({
     const phaseName = item.phase.name;
     await ChatMessage.create({
       content: chatContent(calendar, item.event, item.date, phaseName),
-      speaker: { alias: "Phase Clock" },
+      speaker: { alias: globalThis.game?.i18n?.localize("PHASECLOCK.Common.AlarmSpeaker") ?? "Phase Clock" },
       flags: {
         "phase-clock": {
           eventId: item.event.id,

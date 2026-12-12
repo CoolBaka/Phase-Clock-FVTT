@@ -1,4 +1,4 @@
-import { normalizeTheme } from "./calendar-utils.mjs";
+import { resolveThemePreset } from "./theme-presets.mjs";
 
 function hexToRgba(color, alpha) {
   if ( typeof color !== "string" ) return `rgba(20, 20, 20, ${alpha})`;
@@ -6,8 +6,8 @@ function hexToRgba(color, alpha) {
   if ( value.startsWith("#") ) {
     let hex = value.slice(1);
     if ( hex.length === 3 ) hex = hex.split("").map(char => char + char).join("");
-    if ( hex.length === 6 ) {
-      const number = Number.parseInt(hex, 16);
+    if ( hex.length === 6 || hex.length === 8 ) {
+      const number = Number.parseInt(hex.slice(0, 6), 16);
       const r = (number >> 16) & 255;
       const g = (number >> 8) & 255;
       const b = number & 255;
@@ -23,11 +23,12 @@ function hexToRgba(color, alpha) {
 
 /**
  * Apply a theme by writing CSS custom properties to the document root.
- * This lets every module window inherit the same client-side palette.
- * @param {object} rawTheme
+ * Presets are resolved first; "seasons-auto" uses the supplied in-game season.
+ * @param {object|string} rawTheme
+ * @param {object|null} [season]
  */
-export function applyTheme(rawTheme) {
-  const theme = normalizeTheme(rawTheme);
+export function applyTheme(rawTheme, season=null) {
+  const theme = resolveThemePreset(rawTheme, season);
   const root = document.documentElement;
   const props = {
     "--pc-bg": theme.background,
@@ -60,6 +61,22 @@ export function applyTheme(rawTheme) {
     "--pc-clock-event-opacity": theme.clockEventOpacity,
     "--pc-day-border": theme.dayBorder,
     "--pc-day-border-opacity": theme.dayBorderOpacity,
+    "--pc-calendar-bg": hexToRgba(theme.calendarBackground, theme.calendarBackgroundOpacity),
+    "--pc-calendar-day-bg": hexToRgba(theme.calendarDayBackground, theme.calendarDayBackgroundOpacity),
+    "--pc-calendar-font": theme.calendarFont,
+    "--pc-calendar-heading-font": theme.calendarHeadingFont,
+    "--pc-header-bg": hexToRgba(theme.headerBackground, theme.headerBackgroundOpacity),
+    "--pc-header-text": theme.headerText,
+    "--pc-header-text-opacity": theme.headerTextOpacity,
+    "--pc-weekday-color": theme.weekdayColor,
+    "--pc-weekday-opacity": theme.weekdayOpacity,
+    "--pc-weekday-font": theme.weekdayFont,
+    "--pc-event-color": theme.eventColor,
+    "--pc-event-opacity": theme.eventOpacity,
+    "--pc-special-color": theme.specialDayColor,
+    "--pc-special-opacity": theme.specialDayOpacity,
+    "--pc-current-day-color": theme.currentDayColor,
+    "--pc-current-day-opacity": theme.currentDayOpacity,
     "--pc-panel-bg": hexToRgba(theme.panel, theme.panelOpacity),
     "--pc-window-bg": hexToRgba(theme.background, Math.max(0.6, theme.panelOpacity)),
     "--pc-panel-soft": hexToRgba(theme.panel, Math.min(1, theme.panelOpacity * 0.72)),
@@ -78,6 +95,6 @@ export function applyTheme(rawTheme) {
     root.style.setProperty(key, value);
   }
 
-  root.dataset.phaseClockTheme = "custom";
+  root.dataset.phaseClockTheme = theme.resolvedPreset ?? theme.preset ?? "custom";
   window.dispatchEvent(new CustomEvent("phaseClockThemeChanged", { detail: theme }));
 }

@@ -13,8 +13,22 @@ export const SETTINGS = Object.freeze({
   SPECIAL_DAYS: "specialDays",
   EVENTS: "events",
   STATE: "state",
-  THEME: "theme"
+  THEME: "theme",
+  THEME_FOR_ALL: "themeForAll"
 });
+
+export const THEME_PRESET_IDS = Object.freeze([
+  "default",
+  "cream",
+  "summer",
+  "winter",
+  "autumn",
+  "spring",
+  "custom",
+  "seasons-auto"
+]);
+
+export const SEASON_THEME_IDS = Object.freeze(["spring", "summer", "autumn", "winter"]);
 
 export const PHASE_PALETTE = Object.freeze([
   "#d9a441",
@@ -34,11 +48,49 @@ export const SEASON_PALETTE = Object.freeze([
   "#6f9fc8"
 ]);
 
+/**
+ * Curated Font Awesome icons offered by the season editor. The class names are
+ * stored in calendar data, so keep them stable even when the labels change.
+ */
+export const SEASON_ICONS = Object.freeze([
+  { value: "fa-solid fa-seedling", key: "Seedling" },
+  { value: "fa-solid fa-leaf", key: "Leaf" },
+  { value: "fa-solid fa-sun", key: "Sun" },
+  { value: "fa-solid fa-snowflake", key: "Snowflake" },
+  { value: "fa-solid fa-cloud-sun", key: "CloudSun" },
+  { value: "fa-solid fa-cloud-rain", key: "CloudRain" },
+  { value: "fa-solid fa-cloud-showers-heavy", key: "HeavyRain" },
+  { value: "fa-solid fa-wind", key: "Wind" },
+  { value: "fa-solid fa-temperature-high", key: "Heat" },
+  { value: "fa-solid fa-temperature-low", key: "Cold" },
+  { value: "fa-solid fa-fire", key: "Fire" },
+  { value: "fa-solid fa-water", key: "Water" },
+  { value: "fa-solid fa-mountain", key: "Mountain" },
+  { value: "fa-solid fa-tree", key: "Tree" },
+  { value: "fa-solid fa-spa", key: "Blossom" },
+  { value: "fa-solid fa-fan", key: "Fan" },
+  { value: "fa-solid fa-umbrella", key: "Umbrella" },
+  { value: "fa-solid fa-moon", key: "Moon" },
+  { value: "fa-solid fa-star", key: "Star" },
+  { value: "fa-solid fa-wheat-awn", key: "Wheat" },
+  { value: "fa-solid fa-apple-whole", key: "Apple" },
+  { value: "fa-solid fa-carrot", key: "Carrot" },
+  { value: "fa-solid fa-clover", key: "Clover" },
+  { value: "fa-solid fa-droplet", key: "Droplet" },
+  { value: "fa-solid fa-bolt", key: "Bolt" },
+  { value: "fa-solid fa-smog", key: "Fog" },
+  { value: "fa-solid fa-holly-berry", key: "Holly" },
+  { value: "fa-solid fa-gift", key: "Gift" },
+  { value: "fa-solid fa-egg", key: "Egg" },
+  { value: "fa-solid fa-feather", key: "Feather" },
+  { value: "fa-solid fa-fish", key: "Fish" }
+]);
+
 export const DEFAULT_SEASONS = Object.freeze([
-  { id: "spring", name: "Spring", icon: "fa-solid fa-seedling", color: SEASON_PALETTE[0] },
-  { id: "summer", name: "Summer", icon: "fa-solid fa-sun", color: SEASON_PALETTE[1] },
-  { id: "autumn", name: "Autumn", icon: "fa-solid fa-leaf", color: SEASON_PALETTE[2] },
-  { id: "winter", name: "Winter", icon: "fa-solid fa-snowflake", color: SEASON_PALETTE[3] }
+  { id: "spring", name: "Spring", icon: "fa-solid fa-seedling", color: SEASON_PALETTE[0], themeSeason: "spring" },
+  { id: "summer", name: "Summer", icon: "fa-solid fa-sun", color: SEASON_PALETTE[1], themeSeason: "summer" },
+  { id: "autumn", name: "Autumn", icon: "fa-solid fa-leaf", color: SEASON_PALETTE[2], themeSeason: "autumn" },
+  { id: "winter", name: "Winter", icon: "fa-solid fa-snowflake", color: SEASON_PALETTE[3], themeSeason: "winter" }
 ]);
 
 export const MOON_PHASE_NAMES = Object.freeze([
@@ -172,6 +224,7 @@ export const DEFAULT_STATE = Object.freeze({
 });
 
 export const DEFAULT_THEME = Object.freeze({
+  preset: "default",
   background: "#141414",
   panel: "#242424",
   text: "#f3efe2",
@@ -190,7 +243,23 @@ export const DEFAULT_THEME = Object.freeze({
   clockPointerOutline: "#0a0a0a",
   clockEventBackground: "#242424",
   dayBorder: "#6e5940",
+  calendarBackground: "#141414",
+  calendarDayBackground: "#141414",
+  headerBackground: "#242424",
+  headerText: "#f3efe2",
+  weekdayColor: "#a8a18f",
+  eventColor: "#e26f62",
+  specialDayColor: "#ee9b3a",
+  currentDayColor: "#ee9b3a",
   panelOpacity: 0.96,
+  calendarBackgroundOpacity: 0.96,
+  calendarDayBackgroundOpacity: 0.32,
+  headerBackgroundOpacity: 0.96,
+  headerTextOpacity: 1,
+  weekdayOpacity: 1,
+  eventOpacity: 1,
+  specialDayOpacity: 1,
+  currentDayOpacity: 1,
   blur: 6,
   radius: 10,
   clockOpacity: 1,
@@ -207,6 +276,9 @@ export const DEFAULT_THEME = Object.freeze({
   fontPrimary: "Signika, sans-serif",
   fontHeading: "Modesto Condensed, Signika, serif",
   clockFont: "Modesto Condensed, Signika, serif",
+  calendarFont: "Signika, sans-serif",
+  calendarHeadingFont: "Modesto Condensed, Signika, serif",
+  weekdayFont: "Modesto Condensed, Signika, serif",
   phaseColors: [...PHASE_PALETTE]
 });
 

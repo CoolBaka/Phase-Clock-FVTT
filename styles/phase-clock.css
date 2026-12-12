@@ -33,6 +33,22 @@
   --pc-clock-event-opacity: 1;
   --pc-day-border: #6e5940;
   --pc-day-border-opacity: 0.38;
+  --pc-calendar-bg: rgba(20, 20, 20, 0.96);
+  --pc-calendar-day-bg: rgba(20, 20, 20, 0.32);
+  --pc-calendar-font: "Signika", sans-serif;
+  --pc-calendar-heading-font: "Modesto Condensed", "Signika", serif;
+  --pc-header-bg: rgba(36, 36, 36, 0.96);
+  --pc-header-text: #f3efe2;
+  --pc-header-text-opacity: 1;
+  --pc-weekday-color: #a8a18f;
+  --pc-weekday-opacity: 1;
+  --pc-weekday-font: "Modesto Condensed", "Signika", serif;
+  --pc-event-color: #e26f62;
+  --pc-event-opacity: 1;
+  --pc-special-color: #ee9b3a;
+  --pc-special-opacity: 1;
+  --pc-current-day-color: #ee9b3a;
+  --pc-current-day-opacity: 1;
   --pc-panel-bg: rgba(36, 36, 36, 0.96);
   --pc-window-bg: rgba(20, 20, 20, 0.96);
   --pc-panel-soft: rgba(36, 36, 36, 0.69);
@@ -62,16 +78,19 @@
   overflow: hidden;
 }
 
+.phase-clock-calendar.application {
+  background: var(--pc-calendar-bg);
+}
+
 .phase-clock .window-header {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--pc-panel) 92%, white 8%), var(--pc-panel));
+  background: var(--pc-header-bg);
   border-bottom: 1px solid color-mix(in srgb, var(--pc-border) 45%, transparent);
-  color: var(--pc-text);
+  color: color-mix(in srgb, var(--pc-header-text) calc(var(--pc-header-text-opacity) * 100%), transparent);
   font-family: var(--pc-font-heading);
 }
 
 .phase-clock .window-title {
-  color: var(--pc-text);
+  color: color-mix(in srgb, var(--pc-header-text) calc(var(--pc-header-text-opacity) * 100%), transparent);
   font-family: var(--pc-font-heading);
   font-size: 20px;
   letter-spacing: 0.025em;
@@ -514,6 +533,7 @@ body.pc-hud-dragging {
   flex-direction: column;
   min-height: 0;
   width: 100%;
+  font-family: var(--pc-calendar-font);
 }
 
 .pc-calendar-header {
@@ -522,8 +542,8 @@ body.pc-hud-dragging {
   gap: 14px;
   padding: 13px 18px 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--pc-border) 42%, transparent);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--pc-panel) 82%, transparent), transparent);
+  background: var(--pc-header-bg);
+  color: color-mix(in srgb, var(--pc-header-text) calc(var(--pc-header-text-opacity) * 100%), transparent);
 }
 
 .pc-calendar-heading {
@@ -538,7 +558,8 @@ body.pc-hud-dragging {
   justify-content: center;
   gap: 5px;
   margin-bottom: 3px;
-  font-family: var(--pc-font-heading);
+  color: color-mix(in srgb, var(--pc-header-text) calc(var(--pc-header-text-opacity) * 100%), transparent);
+  font-family: var(--pc-calendar-heading-font);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.045em;
@@ -550,7 +571,8 @@ body.pc-hud-dragging {
 
 .pc-calendar-heading h2 {
   margin: 0;
-  color: var(--pc-text);
+  color: color-mix(in srgb, var(--pc-header-text) calc(var(--pc-header-text-opacity) * 100%), transparent);
+  font-family: var(--pc-calendar-heading-font);
   font-size: 29px;
   line-height: 1;
 }
@@ -564,7 +586,7 @@ body.pc-hud-dragging {
 .pc-calendar-heading p {
   margin: 5px 0 0;
   color: var(--pc-muted);
-  font-family: var(--pc-font-primary);
+  font-family: var(--pc-calendar-font);
   font-size: 11px;
   letter-spacing: 0.02em;
 }
@@ -622,8 +644,8 @@ body.pc-hud-dragging {
   min-width: 0;
   padding-bottom: 3px;
   border-bottom: 1px solid color-mix(in srgb, var(--pc-border) 26%, transparent);
-  color: var(--pc-muted);
-  font-family: var(--pc-font-heading);
+  color: color-mix(in srgb, var(--pc-weekday-color) calc(var(--pc-weekday-opacity) * 100%), transparent);
+  font-family: var(--pc-weekday-font);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -655,9 +677,9 @@ body.pc-hud-dragging {
   border-radius: 5px;
   box-sizing: border-box;
   justify-content: flex-start;
-  background: var(--pc-row-bg);
+  background: var(--pc-calendar-day-bg);
   color: var(--pc-text);
-  font-family: var(--pc-font-primary);
+  font-family: var(--pc-calendar-font);
   text-align: left;
   cursor: pointer;
   transition: background 110ms ease, border-color 110ms ease, transform 110ms ease, opacity 110ms ease;
@@ -677,33 +699,36 @@ body.pc-hud-dragging {
 .pc-calendar-day:hover:not(.pc-calendar-blank),
 .pc-calendar-day:focus-visible:not(.pc-calendar-blank) {
   border-color: color-mix(in srgb, var(--pc-accent) 52%, transparent);
-  background: color-mix(in srgb, var(--pc-panel) 72%, var(--pc-bg));
+  background: color-mix(in srgb, var(--pc-panel) 72%, var(--pc-calendar-day-bg));
   transform: translateY(-1px);
   outline: none;
 }
 
 .pc-calendar-day.special {
   background:
-    linear-gradient(150deg, color-mix(in srgb, var(--pc-accent) 12%, transparent), transparent 64%),
-    var(--pc-row-bg);
+    linear-gradient(150deg,
+      color-mix(in srgb, var(--pc-special-color) calc(var(--pc-special-opacity) * 18%), transparent),
+      transparent 64%),
+    var(--pc-calendar-day-bg);
 }
 
 .pc-calendar-day.weekly-schedule:not(.special) {
   background:
     linear-gradient(150deg, color-mix(in srgb, var(--pc-muted) 9%, transparent), transparent 62%),
-    var(--pc-row-bg);
+    var(--pc-calendar-day-bg);
 }
 
 .pc-calendar-day.current {
-  border-color: color-mix(in srgb, var(--pc-accent) 55%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc-accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--pc-current-day-color) calc(var(--pc-current-day-opacity) * 55%), transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--pc-current-day-color) calc(var(--pc-current-day-opacity) * 22%), transparent);
 }
 
 .pc-calendar-day.selected {
   border-color: var(--pc-accent);
   background:
     linear-gradient(150deg, color-mix(in srgb, var(--pc-accent) 24%, transparent), transparent 70%),
-    var(--pc-row-bg);
+    var(--pc-calendar-day-bg);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc-accent) 28%, transparent);
 }
 
@@ -716,14 +741,14 @@ body.pc-hud-dragging {
 
 .pc-day-number {
   color: var(--pc-text);
-  font-family: var(--pc-font-heading);
+  font-family: var(--pc-calendar-heading-font);
   font-size: 15px;
   line-height: 1;
   font-weight: 500;
 }
 
 .pc-calendar-day.current .pc-day-number {
-  color: var(--pc-accent);
+  color: color-mix(in srgb, var(--pc-current-day-color) calc(var(--pc-current-day-opacity) * 100%), transparent);
 }
 
 .pc-day-moons {
@@ -784,13 +809,13 @@ body.pc-hud-dragging {
 }
 
 .pc-day-marker-special {
-  border-color: color-mix(in srgb, var(--pc-accent) 52%, transparent);
-  background: color-mix(in srgb, var(--pc-accent) 15%, transparent);
-  color: var(--pc-accent);
+  border-color: color-mix(in srgb, var(--pc-special-color) calc(var(--pc-special-opacity) * 52%), transparent);
+  background: color-mix(in srgb, var(--pc-special-color) calc(var(--pc-special-opacity) * 15%), transparent);
+  color: color-mix(in srgb, var(--pc-special-color) calc(var(--pc-special-opacity) * 100%), transparent);
 }
 
 .pc-day-marker-event {
-  color: color-mix(in srgb, var(--pc-text) 72%, var(--pc-accent));
+  color: color-mix(in srgb, var(--pc-event-color) calc(var(--pc-event-opacity) * 100%), transparent);
 }
 
 .pc-day-marker-weekly {
@@ -806,8 +831,9 @@ body.pc-hud-dragging {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--pc-accent);
-  box-shadow: 0 0 5px color-mix(in srgb, var(--pc-accent) 65%, transparent);
+  background: color-mix(in srgb, var(--pc-current-day-color) calc(var(--pc-current-day-opacity) * 100%), transparent);
+  box-shadow: 0 0 5px
+    color-mix(in srgb, var(--pc-current-day-color) calc(var(--pc-current-day-opacity) * 65%), transparent);
 }
 
 .pc-calendar-legend {
@@ -830,16 +856,16 @@ body.pc-hud-dragging {
 }
 
 .pc-legend-current {
-  color: var(--pc-accent);
+  color: color-mix(in srgb, var(--pc-current-day-color) calc(var(--pc-current-day-opacity) * 100%), transparent);
 }
 
 .pc-legend-event {
-  color: #e26f62;
+  color: color-mix(in srgb, var(--pc-event-color) calc(var(--pc-event-opacity) * 100%), transparent);
   font-size: 10px !important;
 }
 
 .pc-legend-special {
-  color: var(--pc-accent);
+  color: color-mix(in srgb, var(--pc-special-color) calc(var(--pc-special-opacity) * 100%), transparent);
   font-size: 8px !important;
 }
 
@@ -1028,11 +1054,11 @@ body.pc-hud-dragging {
 }
 
 .pc-day-schedule.special {
-  border-color: color-mix(in srgb, var(--pc-accent) 40%, transparent);
+  border-color: color-mix(in srgb, var(--pc-special-color) calc(var(--pc-special-opacity) * 40%), transparent);
 }
 
 .pc-day-schedule.special i {
-  color: var(--pc-accent);
+  color: color-mix(in srgb, var(--pc-special-color) calc(var(--pc-special-opacity) * 100%), transparent);
 }
 
 .pc-day-schedule-tag {
@@ -1403,7 +1429,7 @@ body.pc-hud-dragging {
 }
 
 .pc-event-alarm {
-  color: #e28d80;
+  color: color-mix(in srgb, var(--pc-event-color) calc(var(--pc-event-opacity) * 100%), transparent);
 }
 
 .pc-event-form {
@@ -1600,7 +1626,7 @@ body.pc-hud-dragging {
 }
 
 .pc-season-columns {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 24px 40px 83px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) 24px minmax(0, 1fr) 40px 83px;
 }
 
 .pc-phase-columns {
@@ -1639,7 +1665,12 @@ body.pc-hud-dragging {
 }
 
 .pc-season-row {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 24px 40px 83px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) 24px minmax(0, 1fr) 40px 83px;
+}
+
+.pc-season-row select {
+  min-width: 0;
+  font-size: 10px;
 }
 
 .pc-month-row select {
@@ -1723,6 +1754,30 @@ body.pc-hud-dragging {
 
 .pc-theme-scroll .pc-settings-section {
   background: color-mix(in srgb, var(--pc-panel) 30%, transparent);
+}
+
+.pc-theme-preset-section {
+  border-color: color-mix(in srgb, var(--pc-accent) 34%, var(--pc-border));
+}
+
+.pc-theme-preset-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.pc-theme-preset-row .pc-field {
+  margin-bottom: 0;
+}
+
+.pc-theme-apply-all {
+  height: 32px;
+  white-space: nowrap;
+}
+
+.pc-theme-font-grid {
+  margin-top: 12px;
 }
 
 .pc-color-grid {

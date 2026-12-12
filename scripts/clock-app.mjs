@@ -131,7 +131,11 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       moons: snapshot.moons.map(moon => ({
         ...moon,
         icon: moonIconHtml(moon),
-        tooltip: `${moon.name} — ${moon.phaseName} (${moon.illuminationPercent}%)`
+        tooltip: game.i18n.format("PHASECLOCK.Clock.MoonTooltip", {
+          moon: moon.name,
+          phase: moon.phaseName,
+          percent: moon.illuminationPercent
+        })
       })),
       moonsHtml: this.#moonsHtml(snapshot.moons, snapshot.layout),
       phaseEventsHtml: this.#phaseEventsHtml(snapshot.eventsToday, snapshot.layout),
@@ -142,9 +146,13 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #wedgesHtml(layout, activeIndex) {
     return buildWedges(layout, GEOMETRY).map(wedge => {
       const color = safeColor(wedge.color);
+      const title = game.i18n.format("PHASECLOCK.Clock.ClickToSetPhase", {
+        phase: wedge.phase.name,
+        length: wedge.phase.length
+      });
       return `<path class="pc-wedge${wedge.index === activeIndex ? " active" : ""}"
         d="${wedge.path}" style="fill:${escape(color)}" data-phase-index="${wedge.index}">
-        <title>${escape(wedge.phase.name)} (${escape(wedge.phase.length)}) — click to set this phase</title>
+        <title>${escape(title)}</title>
       </path>`;
     }).join("");
   }
@@ -172,10 +180,19 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const y = GEOMETRY.cy + (radius * Math.sin(radians));
       const left = (x / VIEWBOX.width) * 100;
       const top = (y / VIEWBOX.height) * 100;
-      const tooltip = `${moon.name} — ${moon.phaseName} (${moon.illuminationPercent}%)`;
+      const tooltip = game.i18n.format("PHASECLOCK.Clock.MoonTooltip", {
+        moon: moon.name,
+        phase: moon.phaseName,
+        percent: moon.illuminationPercent
+      });
+      const ariaLabel = game.i18n.format("PHASECLOCK.Clock.MoonAria", {
+        moon: moon.name,
+        phase: moon.phaseName,
+        percent: moon.illuminationPercent
+      });
       return `<div class="pc-moon" style="left:${left.toFixed(2)}%;top:${top.toFixed(2)}%;--pc-moon-size:${size}px"
         data-tooltip="${escape(tooltip)}"
-        aria-label="${escape(`${moon.name}: ${moon.phaseName}, ${moon.illuminationPercent}% illuminated`)}">
+        aria-label="${escape(ariaLabel)}">
         ${moonIconHtml(moon)}
       </div>`;
     }).join("");
@@ -445,8 +462,9 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #setDate(absoluteDay) {
     if ( !this.#dateElement ) return;
     const calendar = phaseClockEngine.calendar;
+    const long = formatDateLong(calendar, absoluteDay);
     this.#dateElement.textContent = formatDateShort(calendar, absoluteDay);
-    this.#dateElement.dataset.tooltip = formatDateLong(calendar, absoluteDay);
+    this.#dateElement.dataset.tooltip = game.i18n.format("PHASECLOCK.Clock.OpenCalendarTooltip", { date: long });
   }
 
   #setPhase(phase) {

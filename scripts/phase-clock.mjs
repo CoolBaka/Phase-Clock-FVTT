@@ -12,6 +12,12 @@ import { PhaseClockApp } from "./clock-app.mjs";
 import { CalendarApp } from "./calendar-app.mjs";
 import { PhaseClockSettingsApp } from "./settings-app.mjs";
 import { PhaseClockThemeApp } from "./theme-app.mjs";
+import {
+  getThemePreset,
+  listThemePresets,
+  registerThemePreset,
+  unregisterThemePreset
+} from "./theme-presets.mjs";
 
 /* -------------------------------------------------------------------------- */
 /*  Settings                                                                  */
@@ -63,19 +69,28 @@ Hooks.once("init", () => {
     default: defaultTheme()
   });
 
+  game.settings.register(MODULE_ID, SETTINGS.THEME_FOR_ALL, {
+    name: "Phase Clock Shared Theme",
+    hint: "The GM theme applied to every client when it connects.",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: null
+  });
+
   game.settings.registerMenu(MODULE_ID, "calendarSettings", {
-    name: "Phase Clock",
-    label: "Open Calendar Settings",
-    hint: "Configure months, weekdays, phases, moons, and the current time.",
+    name: "PHASECLOCK.Title",
+    label: "PHASECLOCK.Menu.OpenCalendarSettings",
+    hint: "PHASECLOCK.Menu.CalendarHint",
     icon: "fa-solid fa-gear",
     type: PhaseClockSettingsApp,
     restricted: true
   });
 
   game.settings.registerMenu(MODULE_ID, "themeSettings", {
-    name: "Phase Clock Theme",
-    label: "Open Theme Settings",
-    hint: "Customize this client's Phase Clock colors, fonts, and transparency.",
+    name: "PHASECLOCK.Theme.WindowTitle",
+    label: "PHASECLOCK.Menu.OpenThemeSettings",
+    hint: "PHASECLOCK.Menu.ThemeHint",
     icon: "fa-solid fa-paintbrush",
     type: PhaseClockThemeApp,
     restricted: false
@@ -117,8 +132,8 @@ function ensureClockButton(app) {
     button = document.createElement("button");
     button.type = "button";
     button.className = "control ui-control layer icon fa-solid fa-clock phase-clock-toggle";
-    button.dataset.tooltip = "Toggle Phase Clock";
-    button.setAttribute("aria-label", "Toggle Phase Clock");
+    button.dataset.tooltip = game.i18n.localize("PHASECLOCK.Clock.Toggle");
+    button.setAttribute("aria-label", game.i18n.localize("PHASECLOCK.Clock.Toggle"));
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", event => {
       event.preventDefault();
@@ -146,7 +161,7 @@ Hooks.once("ready", async () => {
     await phaseClockEngine.init();
 
     const api = {
-      version: game.modules.get(MODULE_ID)?.version ?? "0.2.0",
+      version: game.modules.get(MODULE_ID)?.version ?? "0.3.0",
       advanceTime: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
       reduceTime: (phases=1, options={}) => phaseClockEngine.reduce(phases, options),
       advancePhases: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
@@ -167,8 +182,14 @@ Hooks.once("ready", async () => {
       getSpecialDays: () => phaseClockEngine.getSpecialDays(),
       getEvents: () => phaseClockEngine.getEvents(),
       getTheme: () => phaseClockEngine.getTheme(),
+      getResolvedTheme: () => phaseClockEngine.getResolvedTheme(),
+      getThemePresets: () => listThemePresets(),
+      getThemePreset: (id) => getThemePreset(id),
+      registerThemePreset: (id, theme, options={}) => registerThemePreset(id, theme, options),
+      unregisterThemePreset: (id) => unregisterThemePreset(id),
       setTheme: (theme) => phaseClockEngine.saveTheme(theme),
       setThemeForAll: (theme) => phaseClockEngine.setThemeForAll(theme),
+      clearThemeForAll: () => phaseClockEngine.clearThemeForAll(),
       applyTheme: (theme) => phaseClockEngine.saveTheme(theme),
       broadcastTheme: (theme) => phaseClockEngine.setThemeForAll(theme),
       resetTheme: (options={}) => phaseClockEngine.resetTheme(options),
@@ -196,6 +217,6 @@ Hooks.once("ready", async () => {
   }
   catch ( error ) {
     console.error("Phase Clock | Failed to initialize", error);
-    ui.notifications.error("Phase Clock failed to initialize. See the console for details.");
+    ui.notifications.error(game.i18n.localize("PHASECLOCK.Notifications.InitFailed"));
   }
 });
