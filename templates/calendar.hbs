@@ -35,6 +35,13 @@
                     data-absolute-day="{{absoluteDay}}" data-tooltip="{{title}}"
                     aria-label="{{title}}" aria-pressed="{{selected}}">
               <span class="pc-day-number">{{day}}</span>
+              {{#if moons.length}}
+                <span class="pc-day-moons">
+                  {{#each moons}}
+                    <span class="pc-day-moon" data-tooltip="{{tooltip}}" aria-label="{{tooltip}}">{{{icon}}}</span>
+                  {{/each}}
+                </span>
+              {{/if}}
               {{#if hasMarkers}}
                 <span class="pc-day-markers">
                   {{#if specialName}}

@@ -38,17 +38,55 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
-          <h3>Clock</h3>
-          <p>The clock face is layered: phase wedges, a dark outer rim, a solid inner half-disc, then the pointer.</p>
+          <h3>Calendar days</h3>
+          <p>Choose the color and strength of the border around each day tile.</p>
         </div>
       </header>
       <div class="pc-color-grid">
         <label class="pc-color-field">
-          <span>Clock face</span>
+          <span>Day border</span>
+          <input type="color" data-theme-color="dayBorder" value="{{theme.dayBorder}}">
+        </label>
+      </div>
+      <div class="pc-theme-ranges">
+        <label class="pc-range-field">
+          <span>Day border opacity <output>{{theme.dayBorderOpacity}}</output></span>
+          <input type="range" data-theme-number="dayBorderOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.dayBorderOpacity}}">
+        </label>
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Clock colors</h3>
+          <p>The clock has its own text, border, face, and pointer palette. These settings do not change the calendar windows.</p>
+        </div>
+      </header>
+      <div class="pc-color-grid">
+        <label class="pc-color-field">
+          <span>Clock text</span>
+          <input type="color" data-theme-color="clockText" value="{{theme.clockText}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Clock muted text</span>
+          <input type="color" data-theme-color="clockMuted" value="{{theme.clockMuted}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Clock highlight</span>
+          <input type="color" data-theme-color="clockAccent" value="{{theme.clockAccent}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Clock borders</span>
+          <input type="color" data-theme-color="clockBorder" value="{{theme.clockBorder}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Outer face</span>
           <input type="color" data-theme-color="clockFace" value="{{theme.clockFace}}">
         </label>
         <label class="pc-color-field">
-          <span>Clock rim</span>
+          <span>Outer rim</span>
           <input type="color" data-theme-color="clockRim" value="{{theme.clockRim}}">
         </label>
         <label class="pc-color-field">
@@ -60,8 +98,77 @@
           <input type="color" data-theme-color="pointer" value="{{theme.pointer}}">
         </label>
         <label class="pc-color-field">
+          <span>Pointer outline</span>
+          <input type="color" data-theme-color="clockPointerOutline" value="{{theme.clockPointerOutline}}">
+        </label>
+        <label class="pc-color-field">
           <span>Moon shadow</span>
           <input type="color" data-theme-color="moonShadow" value="{{theme.moonShadow}}">
+        </label>
+        <label class="pc-color-field">
+          <span>Event marker background</span>
+          <input type="color" data-theme-color="clockEventBackground" value="{{theme.clockEventBackground}}">
+        </label>
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>Clock transparency</h3>
+          <p>Every clock layer has its own opacity, including the whole HUD, text, borders, and markers.</p>
+        </div>
+      </header>
+      <div class="pc-theme-ranges">
+        <label class="pc-range-field">
+          <span>Clock opacity <output>{{theme.clockOpacity}}</output></span>
+          <input type="range" data-theme-number="clockOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.clockOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Outer face opacity <output>{{theme.clockFaceOpacity}}</output></span>
+          <input type="range" data-theme-number="clockFaceOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.clockFaceOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Phase wedge opacity <output>{{theme.wedgeOpacity}}</output></span>
+          <input type="range" data-theme-number="wedgeOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.wedgeOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Inner half-disc opacity <output>{{theme.innerFaceOpacity}}</output></span>
+          <input type="range" data-theme-number="innerFaceOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.innerFaceOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Outer rim opacity <output>{{theme.clockRimOpacity}}</output></span>
+          <input type="range" data-theme-number="clockRimOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.clockRimOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Detail border opacity <output>{{theme.clockBorderOpacity}}</output></span>
+          <input type="range" data-theme-number="clockBorderOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.clockBorderOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Clock text opacity <output>{{theme.clockTextOpacity}}</output></span>
+          <input type="range" data-theme-number="clockTextOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.clockTextOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Pointer opacity <output>{{theme.clockPointerOpacity}}</output></span>
+          <input type="range" data-theme-number="clockPointerOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.clockPointerOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Moon opacity <output>{{theme.clockMoonOpacity}}</output></span>
+          <input type="range" data-theme-number="clockMoonOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.clockMoonOpacity}}">
+        </label>
+        <label class="pc-range-field">
+          <span>Event marker opacity <output>{{theme.clockEventOpacity}}</output></span>
+          <input type="range" data-theme-number="clockEventOpacity" min="0" max="1" step="0.01"
+                 value="{{theme.clockEventOpacity}}">
         </label>
       </div>
     </section>
@@ -99,6 +206,11 @@
         <label class="pc-field">
           <span>Heading font</span>
           <input type="text" data-theme-text="fontHeading" value="{{theme.fontHeading}}"
+                 placeholder="Modesto Condensed, Signika, serif">
+        </label>
+        <label class="pc-field">
+          <span>Clock font</span>
+          <input type="text" data-theme-text="clockFont" value="{{theme.clockFont}}"
                  placeholder="Modesto Condensed, Signika, serif">
         </label>
       </div>

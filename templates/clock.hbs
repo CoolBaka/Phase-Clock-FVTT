@@ -2,18 +2,19 @@
   <div class="pc-clock-stage">
     <svg class="pc-clock-svg" viewBox="0 0 220 128" role="img"
          aria-label="Day phase clock. Current phase: {{phaseName}}.">
+      <path class="pc-clock-face" d="M 20 117 A 90 90 0 0 1 200 117 Z"></path>
       <g class="pc-wedges" data-wedges>{{{wedges}}}</g>
-      <path class="pc-clock-outer-rim" d="M 20 117 A 90 90 0 0 1 200 117 Z"></path>
+      <path class="pc-clock-outer-rim" d="M 20 117 A 90 90 0 0 1 200 117"></path>
       <g class="pc-clock-pointer" data-pointer transform="rotate({{pointerRotation}} 110 117)">
         <line class="pc-clock-pointer-outline" x1="110" y1="117" x2="110" y2="32"></line>
         <line class="pc-clock-pointer-line" x1="110" y1="117" x2="110" y2="32"></line>
       </g>
       <path class="pc-clock-inner-face" d="M 42.5 117 A 67.5 67.5 0 0 1 177.5 117 Z"></path>
-      <circle class="pc-clock-pivot" cx="110" cy="117" r="3.6"></circle>
       <path class="pc-clock-inner-rim" d="M 42.5 117 A 67.5 67.5 0 0 1 177.5 117"></path>
     </svg>
 
     <div class="pc-clock-base" aria-hidden="true"></div>
+    <div class="pc-clock-pivot" aria-hidden="true"></div>
 
     <div class="pc-clock-phase-events" data-phase-events>{{{phaseEventsHtml}}}</div>
 

@@ -9,7 +9,7 @@ modules and systems.
 - A themeable half-circle phase clock with a weighted pie chart.
 - Animated time changes, including long jumps that finish in at most six seconds.
 - A full calendar view with selectable days, including grayed-out days from the
-  adjacent months.
+  adjacent months and moon-phase icons on every day tile.
 - GM-configurable calendar:
   - Any number of months, each with its own name, three-letter abbreviation, length,
     and season.
@@ -57,8 +57,11 @@ The module manifest is at the repository root.
 ## Using the calendar
 
 - Click the date inside the clock to open the calendar.
-- Days use compact 58 × 50 px tiles. Special days show a star marker; each event on a
-  day shows a calendar icon, with hover details.
+- Days use compact 58 × 50 px tiles with a subtle, themeable border. Special days show
+  a star marker; each event on a day shows a calendar icon, with hover details.
+- Each day tile shows its moon phases as small icons beside the day number. The first
+  moon is on the right; additional moons stack to its left. Hover an icon for the moon
+  name, phase name, and illumination percentage.
 - The calendar header shows the displayed month's season name and icon. The clock shows
   the current season as colored icons on both sides of its date.
 - Days from the previous and next months fill the first and last rows. They are grayed
@@ -106,6 +109,10 @@ label. Full month names remain in the calendar header and long date labels.
 Month lengths are fixed per month. The module does not currently model leap years.
 If a special day or event refers to a month/day that no longer exists after a calendar
 change, it simply does not occur on that date.
+
+A phase's length changes only the visual width of its clock wedge. Advancing or
+rewinding, whether from the clock buttons or through the API, always moves exactly one
+phase index at a time and does not scale with phase length.
 
 The default calendar starts at **year 0**, and the default current date is
 **January 1, 2000**, phase 0. The default calendar is a fixed-length Gregorian-style
@@ -249,7 +256,14 @@ await game.phaseClock.setTheme({ accent: "#5fa8d3" });
 await game.phaseClock.setThemeForAll({
   accent: "#5fa8d3",
   pointer: "#5fa8d3",
-  clockRim: "#0b0a08"
+  clockRim: "#0b0a08",
+  clockText: "#e8f4ff",
+  clockBorder: "#3b5a73",
+  clockFont: "Signika, sans-serif",
+  clockOpacity: 0.94,
+  clockBorderOpacity: 0.55,
+  dayBorder: "#5fa8d3",
+  dayBorderOpacity: 0.35
 });
 
 await game.phaseClock.broadcastTheme(mySystemTheme); // alias for setThemeForAll
@@ -260,6 +274,12 @@ await game.phaseClock.resetThemeForAll();            // every client (GM only)
 `setThemeForAll` saves the theme for the GM and emits it over the module socket. Each
 receiving client stores it as their own client theme, so a system can apply a shared
 look on ready without overwriting the world's calendar data.
+
+Clock-specific theme fields include text, muted text, highlight, border, face, rim,
+inner half-disc, pointer, pointer outline, moon shadow, and event marker background
+colors. The clock also has its own font and individual opacities for the overall HUD,
+outer face, wedges, inner half-disc, rim, detail borders, text, pointer, moons, and event
+markers. Calendar day borders use `dayBorder` and `dayBorderOpacity`.
 
 ### UI helpers
 

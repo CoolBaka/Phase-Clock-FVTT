@@ -251,6 +251,8 @@ export function getEventLabel(event) {
 export function normalizeTheme(raw) {
   const source = (raw && typeof raw === "object") ? raw : {};
   const colors = source.phaseColors;
+  const opacity = (value, fallback) => clamp(
+    Number.isFinite(Number(value)) ? Number(value) : fallback, 0, 1);
   return {
     background: safeColor(source.background, DEFAULT_THEME.background),
     panel: safeColor(source.panel, DEFAULT_THEME.panel),
@@ -263,12 +265,31 @@ export function normalizeTheme(raw) {
     innerFace: safeColor(source.innerFace, DEFAULT_THEME.innerFace),
     pointer: safeColor(source.pointer, DEFAULT_THEME.pointer),
     moonShadow: safeColor(source.moonShadow, DEFAULT_THEME.moonShadow),
+    clockText: safeColor(source.clockText, DEFAULT_THEME.clockText),
+    clockMuted: safeColor(source.clockMuted, DEFAULT_THEME.clockMuted),
+    clockAccent: safeColor(source.clockAccent, DEFAULT_THEME.clockAccent),
+    clockBorder: safeColor(source.clockBorder, DEFAULT_THEME.clockBorder),
+    clockPointerOutline: safeColor(source.clockPointerOutline, DEFAULT_THEME.clockPointerOutline),
+    clockEventBackground: safeColor(source.clockEventBackground, DEFAULT_THEME.clockEventBackground),
+    dayBorder: safeColor(source.dayBorder, DEFAULT_THEME.dayBorder),
     panelOpacity: clamp(Number.isFinite(Number(source.panelOpacity))
       ? Number(source.panelOpacity) : DEFAULT_THEME.panelOpacity, 0.15, 1),
     blur: clamp(asInteger(source.blur, DEFAULT_THEME.blur), 0, 30),
     radius: clamp(asInteger(source.radius, DEFAULT_THEME.radius), 0, 30),
+    clockOpacity: opacity(source.clockOpacity, DEFAULT_THEME.clockOpacity),
+    clockFaceOpacity: opacity(source.clockFaceOpacity, DEFAULT_THEME.clockFaceOpacity),
+    wedgeOpacity: opacity(source.wedgeOpacity, DEFAULT_THEME.wedgeOpacity),
+    innerFaceOpacity: opacity(source.innerFaceOpacity, DEFAULT_THEME.innerFaceOpacity),
+    clockRimOpacity: opacity(source.clockRimOpacity, DEFAULT_THEME.clockRimOpacity),
+    clockBorderOpacity: opacity(source.clockBorderOpacity, DEFAULT_THEME.clockBorderOpacity),
+    clockTextOpacity: opacity(source.clockTextOpacity, DEFAULT_THEME.clockTextOpacity),
+    clockPointerOpacity: opacity(source.clockPointerOpacity, DEFAULT_THEME.clockPointerOpacity),
+    clockMoonOpacity: opacity(source.clockMoonOpacity, DEFAULT_THEME.clockMoonOpacity),
+    clockEventOpacity: opacity(source.clockEventOpacity, DEFAULT_THEME.clockEventOpacity),
+    dayBorderOpacity: opacity(source.dayBorderOpacity, DEFAULT_THEME.dayBorderOpacity),
     fontPrimary: String(source.fontPrimary ?? DEFAULT_THEME.fontPrimary),
     fontHeading: String(source.fontHeading ?? DEFAULT_THEME.fontHeading),
+    clockFont: String(source.clockFont ?? DEFAULT_THEME.clockFont),
     phaseColors: (Array.isArray(colors) && colors.length ? colors : DEFAULT_THEME.phaseColors)
       .map((color, index) => safeColor(color, PHASE_PALETTE[index % PHASE_PALETTE.length]))
   };
@@ -410,6 +431,8 @@ export function normalizeState(calendar, specialDays, rawState) {
 }
 
 export function stepState(calendar, specialDays, rawState, delta) {
+  // Phase length only changes the width of a clock wedge. Stepping always
+  // moves exactly one phase index, so API advance/reduce is unaffected by it.
   let state = normalizeState(calendar, specialDays, rawState);
   let remaining = Math.abs(asInteger(delta, 0));
   const direction = Math.sign(asInteger(delta, 0));

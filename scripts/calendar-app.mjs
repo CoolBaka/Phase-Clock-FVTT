@@ -8,6 +8,7 @@ import {
   getEventLabel,
   getEventPhaseNames,
   getEventsForDate,
+  getMoonView,
   getPhaseLayout,
   getSeasonForMonth,
   getSpecialDayForDate,
@@ -16,6 +17,10 @@ import {
 } from "./calendar-utils.mjs";
 import { PHASE_PALETTE } from "./constants.mjs";
 import { phaseClockEngine } from "./engine.mjs";
+import { moonIconHtml } from "./moon-icon.mjs";
+
+// Calendar cells represent a whole date, so use midday as the moon-phase sample.
+const CALENDAR_MOON_DAY_FRACTION = 0.5;
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
@@ -128,6 +133,15 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const outside = cellDate.year !== this.#displayYear || cellDate.month !== this.#displayMonth;
       const special = getSpecialDayForDate(calendar, specialDays, cellDate);
       const dayEvents = getEventsForDate(calendar, events, cellDate);
+      const dayMoons = calendar.moons.map(moon => {
+        const view = getMoonView(moon, absoluteDay, CALENDAR_MOON_DAY_FRACTION);
+        const tooltip = `${view.name}: ${view.phaseName} (${view.illuminationPercent}% illuminated)`;
+        return {
+          id: view.id,
+          tooltip,
+          icon: moonIconHtml(view)
+        };
+      });
       const classes = [];
       if ( outside ) classes.push("outside");
       if ( absoluteDay === state.day ) classes.push("current");
@@ -155,6 +169,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         current: absoluteDay === state.day,
         specialName: special?.name ?? "",
         specialTooltip: special ? `Special day: ${special.name}` : "",
+        moons: dayMoons,
         events: cellEvents,
         hasMarkers: Boolean(special) || cellEvents.length > 0,
         title: [
@@ -179,6 +194,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       cells,
       todayLabel: snapshot.dateLabel,
       todayLong: snapshot.dateLong,
+      hasMoons: calendar.moons.length > 0,
       isGM: game.user.isGM,
       hasSelection: this.#selectedDay !== null,
       noteDisabled: this.#selectedDay === null,

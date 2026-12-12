@@ -113,9 +113,33 @@ test("custom month abbreviations are normalized and used in short dates", () => 
   assert.equal(formatDateShort(custom, 10), "Sec, 1st, Su");
 });
 
-test("theme normalization includes a configurable clock rim", () => {
-  assert.equal(normalizeTheme({}).clockRim, DEFAULT_THEME.clockRim);
-  assert.equal(normalizeTheme({ clockRim: "#ff0000" }).clockRim, "#ff0000");
+test("theme normalization includes configurable clock colors, fonts, and opacity", () => {
+  const defaults = normalizeTheme({});
+  assert.equal(defaults.clockRim, DEFAULT_THEME.clockRim);
+  assert.equal(defaults.clockText, DEFAULT_THEME.clockText);
+  assert.equal(defaults.clockFont, DEFAULT_THEME.clockFont);
+  assert.equal(defaults.clockOpacity, 1);
+  assert.equal(defaults.clockBorderOpacity, 1);
+  assert.equal(defaults.dayBorderOpacity, DEFAULT_THEME.dayBorderOpacity);
+
+  const custom = normalizeTheme({
+    clockRim: "#ff0000",
+    clockText: "#00ff00",
+    clockFont: "serif",
+    clockOpacity: 0.45,
+    clockBorderOpacity: 2,
+    clockMoonOpacity: -1,
+    dayBorder: "#123456",
+    dayBorderOpacity: 0.25
+  });
+  assert.equal(custom.clockRim, "#ff0000");
+  assert.equal(custom.clockText, "#00ff00");
+  assert.equal(custom.clockFont, "serif");
+  assert.equal(custom.clockOpacity, 0.45);
+  assert.equal(custom.clockBorderOpacity, 1);
+  assert.equal(custom.clockMoonOpacity, 0);
+  assert.equal(custom.dayBorder, "#123456");
+  assert.equal(custom.dayBorderOpacity, 0.25);
 });
 
 test("phases can be weighted differently", () => {
@@ -136,6 +160,23 @@ test("stepping forward and backward crosses phase and day boundaries", () => {
   assert.deepEqual(forward, { day: 1, phase: 0 });
   const backward = stepState(calendar, specials, { day: 1, phase: 0 }, -1);
   assert.deepEqual(backward, { day: 0, phase: 3 });
+});
+
+test("phase length is visual only and does not change phase stepping", () => {
+  const weighted = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    phases: [
+      { id: "a", name: "A", length: 20 },
+      { id: "b", name: "B", length: 1 },
+      { id: "c", name: "C", length: 1 }
+    ]
+  });
+  const layout = getPhaseLayout(weighted, [], 0);
+  assert.ok((layout.entries[0].end - layout.entries[0].start) > 0.9);
+  assert.deepEqual(stepState(weighted, [], { day: 0, phase: 0 }, 1), { day: 0, phase: 1 });
+  assert.deepEqual(stepState(weighted, [], { day: 0, phase: 1 }, -1), { day: 0, phase: 0 });
+  assert.deepEqual(stepState(weighted, [], { day: 0, phase: 2 }, 1), { day: 1, phase: 0 });
+  assert.deepEqual(stepState(weighted, [], { day: 1, phase: 0 }, -1), { day: 0, phase: 2 });
 });
 
 test("transition construction and 6-second cap", () => {

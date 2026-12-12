@@ -97,11 +97,30 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
       innerFace: color("innerFace"),
       pointer: color("pointer"),
       moonShadow: color("moonShadow"),
+      clockText: color("clockText"),
+      clockMuted: color("clockMuted"),
+      clockAccent: color("clockAccent"),
+      clockBorder: color("clockBorder"),
+      clockPointerOutline: color("clockPointerOutline"),
+      clockEventBackground: color("clockEventBackground"),
+      dayBorder: color("dayBorder"),
       panelOpacity: Number(form.querySelector("[data-theme-number=\"panelOpacity\"]")?.value),
       blur: Number(form.querySelector("[data-theme-number=\"blur\"]")?.value),
       radius: Number(form.querySelector("[data-theme-number=\"radius\"]")?.value),
+      clockOpacity: Number(form.querySelector("[data-theme-number=\"clockOpacity\"]")?.value),
+      clockFaceOpacity: Number(form.querySelector("[data-theme-number=\"clockFaceOpacity\"]")?.value),
+      wedgeOpacity: Number(form.querySelector("[data-theme-number=\"wedgeOpacity\"]")?.value),
+      innerFaceOpacity: Number(form.querySelector("[data-theme-number=\"innerFaceOpacity\"]")?.value),
+      clockRimOpacity: Number(form.querySelector("[data-theme-number=\"clockRimOpacity\"]")?.value),
+      clockBorderOpacity: Number(form.querySelector("[data-theme-number=\"clockBorderOpacity\"]")?.value),
+      clockTextOpacity: Number(form.querySelector("[data-theme-number=\"clockTextOpacity\"]")?.value),
+      clockPointerOpacity: Number(form.querySelector("[data-theme-number=\"clockPointerOpacity\"]")?.value),
+      clockMoonOpacity: Number(form.querySelector("[data-theme-number=\"clockMoonOpacity\"]")?.value),
+      clockEventOpacity: Number(form.querySelector("[data-theme-number=\"clockEventOpacity\"]")?.value),
+      dayBorderOpacity: Number(form.querySelector("[data-theme-number=\"dayBorderOpacity\"]")?.value),
       fontPrimary: form.querySelector("[data-theme-text=\"fontPrimary\"]")?.value,
       fontHeading: form.querySelector("[data-theme-text=\"fontHeading\"]")?.value,
+      clockFont: form.querySelector("[data-theme-text=\"clockFont\"]")?.value,
       phaseColors: Array.from(form.querySelectorAll("[data-theme-phase-color]")).map(input => input.value)
     });
   }
@@ -126,41 +145,17 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
     const defaults = defaultTheme();
     const form = this.element.querySelector("[data-theme-form]");
     if ( !form ) return;
-    for ( const [name, value] of Object.entries({
-      background: defaults.background,
-      panel: defaults.panel,
-      text: defaults.text,
-      muted: defaults.muted,
-      accent: defaults.accent,
-      border: defaults.border,
-      clockFace: defaults.clockFace,
-      clockRim: defaults.clockRim,
-      innerFace: defaults.innerFace,
-      pointer: defaults.pointer,
-      moonShadow: defaults.moonShadow
-    }) ) {
-      const input = form.querySelector(`[data-theme-color="${name}"]`);
-      if ( input ) input.value = value;
-    }
-    for ( const [name, value] of Object.entries({
-      panelOpacity: defaults.panelOpacity,
-      blur: defaults.blur,
-      radius: defaults.radius
-    }) ) {
-      const input = form.querySelector(`[data-theme-number="${name}"]`);
-      if ( input ) input.value = value;
-    }
-    for ( const [name, value] of Object.entries({
-      fontPrimary: defaults.fontPrimary,
-      fontHeading: defaults.fontHeading
-    }) ) {
-      const input = form.querySelector(`[data-theme-text="${name}"]`);
+    for ( const [name, value] of Object.entries(defaults) ) {
+      if ( name === "phaseColors" ) continue;
+      const input = form.querySelector(
+        `[data-theme-color="${name}"], [data-theme-number="${name}"], [data-theme-text="${name}"]`);
       if ( input ) input.value = value;
     }
     form.querySelectorAll("[data-theme-phase-color]").forEach((input, index) => {
       input.value = defaults.phaseColors[index % defaults.phaseColors.length];
     });
     this.#preview(form);
+    this.#updateOutputs(form);
     ui.notifications.info("Default theme loaded. Save the theme to keep it.");
   }
 }

@@ -12,6 +12,7 @@ import {
   safeColor
 } from "./calendar-utils.mjs";
 import { phaseClockEngine } from "./engine.mjs";
+import { moonIconHtml } from "./moon-icon.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
@@ -29,15 +30,6 @@ function updateToggleButtons(open) {
     button.classList.toggle("active", open);
     button.setAttribute("aria-pressed", String(open));
   }
-}
-
-function moonIconHtml(moon) {
-  const color = safeColor(moon.color, "#e9e2c8");
-  return `<svg class="pc-moon-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="10" class="pc-moon-shadow"></circle>
-    <path d="${moon.path}" fill="${escape(color)}"></path>
-    <circle cx="12" cy="12" r="10" class="pc-moon-outline"></circle>
-  </svg>`;
 }
 
 /**

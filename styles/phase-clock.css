@@ -14,6 +14,25 @@
   --pc-clock-inner: #242424;
   --pc-pointer: #ee9b3a;
   --pc-moon-shadow: #11100e;
+  --pc-clock-text: #f3efe2;
+  --pc-clock-muted: #a8a18f;
+  --pc-clock-accent: #ee9b3a;
+  --pc-clock-border: #6e5940;
+  --pc-clock-pointer-outline: #0a0a0a;
+  --pc-clock-event-bg: #242424;
+  --pc-clock-font: "Modesto Condensed", "Signika", serif;
+  --pc-clock-opacity: 1;
+  --pc-clock-face-opacity: 1;
+  --pc-clock-wedge-opacity: 1;
+  --pc-clock-inner-opacity: 1;
+  --pc-clock-rim-opacity: 1;
+  --pc-clock-border-opacity: 1;
+  --pc-clock-text-opacity: 1;
+  --pc-clock-pointer-opacity: 1;
+  --pc-clock-moon-opacity: 1;
+  --pc-clock-event-opacity: 1;
+  --pc-day-border: #6e5940;
+  --pc-day-border-opacity: 0.38;
   --pc-panel-bg: rgba(36, 36, 36, 0.96);
   --pc-window-bg: rgba(20, 20, 20, 0.96);
   --pc-panel-soft: rgba(36, 36, 36, 0.69);
@@ -107,8 +126,8 @@
   z-index: 80;
   width: 243px;
   height: auto;
-  color: var(--pc-text);
-  font-family: var(--pc-font-primary);
+  color: var(--pc-clock-text);
+  font-family: var(--pc-clock-font);
   pointer-events: none;
   user-select: none;
 }
@@ -117,6 +136,7 @@
   width: 100%;
   padding: 3px 11px 6px;
   box-sizing: border-box;
+  opacity: var(--pc-clock-opacity);
   user-select: none;
 }
 
@@ -130,6 +150,8 @@
 }
 
 .phase-clock-clock .pc-clock-svg {
+  position: relative;
+  z-index: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -139,13 +161,31 @@
 
 .phase-clock-clock .pc-clock-base {
   position: absolute;
-  left: 9.09%;
-  right: 9.09%;
-  top: 91.4%;
-  height: 4px;
-  background: var(--pc-clock-inner);
+  left: calc(9.09% - 1px);
+  right: calc(9.09% - 1px);
+  top: 89.84%;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--pc-clock-rim) calc(var(--pc-clock-rim-opacity) * 100%), transparent);
+  border-top: 0;
+  background: color-mix(in srgb, var(--pc-clock-inner) calc(var(--pc-clock-inner-opacity) * 100%), transparent);
   pointer-events: none;
   z-index: 1;
+}
+
+.phase-clock-clock .pc-clock-pivot {
+  position: absolute;
+  left: 50%;
+  top: 91.4%;
+  width: 3.27%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 1.5px solid color-mix(in srgb, var(--pc-clock-border) calc(var(--pc-clock-border-opacity) * 100%), transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pc-pointer) calc(var(--pc-clock-pointer-opacity) * 100%), transparent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .phase-clock-clock .pc-wedge {
@@ -166,6 +206,7 @@
   cursor: grabbing;
 }
 
+.phase-clock-clock .pc-clock-face,
 .phase-clock-clock .pc-clock-outer-rim,
 .phase-clock-clock .pc-clock-inner-rim,
 .phase-clock-clock .pc-clock-pointer,
@@ -178,8 +219,13 @@ body.pc-hud-dragging {
   cursor: grabbing;
 }
 
+.pc-wedges {
+  opacity: var(--pc-clock-wedge-opacity);
+}
+
 .pc-wedge {
-  stroke: color-mix(in srgb, var(--pc-bg) 82%, transparent);
+  stroke: var(--pc-clock-border);
+  stroke-opacity: var(--pc-clock-border-opacity);
   stroke-width: 1.4;
   stroke-linejoin: round;
   transition: filter 160ms ease;
@@ -193,24 +239,33 @@ body.pc-hud-dragging {
   filter: brightness(1.12) saturate(1.06);
 }
 
+.pc-clock-face {
+  fill: var(--pc-clock-face);
+  fill-opacity: var(--pc-clock-face-opacity);
+}
+
 .pc-clock-outer-rim {
   fill: none;
   stroke: var(--pc-clock-rim, #0b0a08);
+  stroke-opacity: var(--pc-clock-rim-opacity);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 
 .pc-clock-inner-face {
   fill: var(--pc-clock-inner);
+  fill-opacity: var(--pc-clock-inner-opacity);
 }
 
 .pc-clock-inner-rim {
   fill: none;
-  stroke: color-mix(in srgb, var(--pc-border) 68%, transparent);
+  stroke: var(--pc-clock-border);
+  stroke-opacity: var(--pc-clock-border-opacity);
   stroke-width: 1.4;
 }
 
 .pc-clock-pointer {
+  opacity: var(--pc-clock-pointer-opacity);
   transition: opacity 70ms linear;
 }
 
@@ -219,7 +274,7 @@ body.pc-hud-dragging {
 }
 
 .pc-clock-pointer-outline {
-  stroke: rgba(10, 10, 10, 0.78);
+  stroke: var(--pc-clock-pointer-outline);
   stroke-width: 7;
   stroke-linecap: round;
 }
@@ -229,12 +284,6 @@ body.pc-hud-dragging {
   stroke-width: 3;
   stroke-linecap: round;
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pc-pointer) 48%, transparent));
-}
-
-.pc-clock-pivot {
-  fill: var(--pc-pointer);
-  stroke: var(--pc-clock-inner);
-  stroke-width: 1.5;
 }
 
 .pc-clock-center {
@@ -258,6 +307,7 @@ body.pc-hud-dragging {
   justify-content: center;
   gap: 5px;
   width: 100%;
+  opacity: var(--pc-clock-text-opacity);
   pointer-events: none;
 }
 
@@ -277,8 +327,8 @@ body.pc-hud-dragging {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--pc-text);
-  font-family: var(--pc-font-heading);
+  color: var(--pc-clock-text);
+  font-family: var(--pc-clock-font);
   font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.025em;
@@ -289,8 +339,8 @@ body.pc-hud-dragging {
 
 .pc-clock-date:hover,
 .pc-clock-date:focus-visible {
-  color: var(--pc-accent);
-  background: color-mix(in srgb, var(--pc-accent) 10%, transparent);
+  color: var(--pc-clock-accent);
+  background: color-mix(in srgb, var(--pc-clock-accent) 10%, transparent);
   outline: none;
 }
 
@@ -301,13 +351,14 @@ body.pc-hud-dragging {
   justify-content: center;
   gap: 2px;
   width: 100%;
+  opacity: var(--pc-clock-text-opacity);
 }
 
 .pc-clock-phase {
   flex: 0 1 auto;
   min-width: 0;
-  color: color-mix(in srgb, var(--pc-current-phase, var(--pc-accent)) 66%, var(--pc-text));
-  font-family: var(--pc-font-heading);
+  color: color-mix(in srgb, var(--pc-current-phase, var(--pc-clock-accent)) 66%, var(--pc-clock-text));
+  font-family: var(--pc-clock-font);
   font-size: 18px;
   font-weight: 600;
   line-height: 1;
@@ -347,12 +398,13 @@ body.pc-hud-dragging {
   justify-content: center;
   width: 14px;
   height: 14px;
-  border: 1px solid color-mix(in srgb, var(--pc-accent) 56%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pc-clock-accent) 56%, transparent);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--pc-panel) 78%, transparent);
-  color: var(--pc-accent);
+  background: var(--pc-clock-event-bg);
+  color: var(--pc-clock-accent);
   font-size: 7px;
   line-height: 1;
+  opacity: var(--pc-clock-event-opacity);
   transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: help;
@@ -361,9 +413,9 @@ body.pc-hud-dragging {
 }
 
 .pc-phase-event:hover {
-  border-color: var(--pc-accent);
-  background: color-mix(in srgb, var(--pc-panel) 92%, transparent);
-  color: color-mix(in srgb, var(--pc-accent) 82%, white 18%);
+  border-color: var(--pc-clock-accent);
+  background: color-mix(in srgb, var(--pc-clock-event-bg) 82%, var(--pc-clock-accent) 18%);
+  color: color-mix(in srgb, var(--pc-clock-accent) 82%, white 18%);
 }
 
 .pc-moon {
@@ -380,6 +432,10 @@ body.pc-hud-dragging {
   transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: grab;
+}
+
+.phase-clock-clock .pc-moon {
+  opacity: var(--pc-clock-moon-opacity);
 }
 
 .phase-clock-clock.dragging .pc-moon {
@@ -403,6 +459,11 @@ body.pc-hud-dragging {
   stroke-width: 1;
 }
 
+.phase-clock-clock .pc-moon-outline {
+  stroke: var(--pc-clock-border);
+  stroke-opacity: var(--pc-clock-border-opacity);
+}
+
 .pc-clock-control {
   display: inline-flex;
   align-items: center;
@@ -413,7 +474,7 @@ body.pc-hud-dragging {
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--pc-muted);
+  color: var(--pc-clock-muted);
   font-size: 8px;
   cursor: pointer;
   pointer-events: auto;
@@ -422,12 +483,12 @@ body.pc-hud-dragging {
 
 .pc-clock-control:hover:not(:disabled),
 .pc-clock-control:focus-visible:not(:disabled) {
-  color: var(--pc-accent);
+  color: var(--pc-clock-accent);
   outline: none;
 }
 
 .pc-clock-control:focus-visible:not(:disabled) {
-  outline: 1px solid color-mix(in srgb, var(--pc-accent) 72%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--pc-clock-accent) 72%, transparent);
   outline-offset: 1px;
 }
 
@@ -590,7 +651,7 @@ body.pc-hud-dragging {
   min-width: 58px;
   min-height: 50px;
   padding: 4px 5px;
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in srgb, var(--pc-day-border) calc(var(--pc-day-border-opacity) * 100%), transparent);
   border-radius: 5px;
   box-sizing: border-box;
   justify-content: flex-start;
@@ -659,6 +720,36 @@ body.pc-hud-dragging {
   color: var(--pc-accent);
 }
 
+.pc-day-moons {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 1px;
+  max-width: 32px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pc-day-moon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  pointer-events: auto;
+  cursor: help;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
+}
+
+.pc-day-moon .pc-moon-icon {
+  width: 100%;
+  height: 100%;
+}
+
 .pc-day-markers {
   display: flex;
   flex-wrap: wrap;
@@ -667,6 +758,8 @@ body.pc-hud-dragging {
   width: 100%;
   max-height: 26px;
   margin-top: auto;
+  padding-right: 6px;
+  box-sizing: border-box;
   overflow: hidden;
 }
 
@@ -696,8 +789,8 @@ body.pc-hud-dragging {
 
 .pc-day-current-marker {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  right: 3px;
+  bottom: 3px;
   width: 4px;
   height: 4px;
   border-radius: 50%;
