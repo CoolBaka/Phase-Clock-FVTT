@@ -73,15 +73,60 @@
     <section class="pc-settings-section">
       <header class="pc-settings-section-header">
         <div>
+          <h3>Seasons</h3>
+          <p>Define the seasons and their icons, then assign a season to each month below.</p>
+        </div>
+        <button type="button" class="pc-small-button" data-action="addSeason">
+          <i class="fa-solid fa-plus"></i> Add season
+        </button>
+      </header>
+      <div class="pc-settings-column-headings pc-season-columns">
+        <span>Season name</span><span>Icon class</span><span></span><span>Color</span><span></span>
+      </div>
+      <div class="pc-settings-rows" data-season-rows>
+        {{#each seasons}}
+          <div class="pc-settings-row pc-season-row">
+            <input type="hidden" data-season-id value="{{id}}">
+            <input type="text" data-season-name value="{{name}}" aria-label="Season name" placeholder="Spring">
+            <input type="text" data-season-icon value="{{icon}}" aria-label="Season icon class"
+                   placeholder="fa-solid fa-leaf">
+            <span class="pc-season-icon-preview" style="color: {{color}}"><i class="{{icon}}" data-season-icon-preview
+                  aria-hidden="true"></i></span>
+            <input type="color" data-season-color value="{{color}}" aria-label="Season color">
+            <span class="pc-row-actions">
+              <button type="button" class="pc-mini-button" data-action="moveSeason" data-direction="-1"
+                      data-tooltip="Move season up" aria-label="Move season up">
+                <i class="fa-solid fa-arrow-up"></i>
+              </button>
+              <button type="button" class="pc-mini-button" data-action="moveSeason" data-direction="1"
+                      data-tooltip="Move season down" aria-label="Move season down">
+                <i class="fa-solid fa-arrow-down"></i>
+              </button>
+              <button type="button" class="pc-mini-button pc-danger" data-action="removeSeason"
+                      data-tooltip="Remove season" aria-label="Remove season">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </span>
+          </div>
+        {{/each}}
+      </div>
+      {{#unless seasons.length}}
+        <p class="pc-muted pc-empty-note">No seasons are configured. The clock and calendar will hide the season display.</p>
+      {{/unless}}
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
           <h3>Months</h3>
-          <p>The calendar year contains these months, in this order. Each can have a different length.</p>
+          <p>The calendar year contains these months, in this order. Each can have a different length and season.</p>
         </div>
         <button type="button" class="pc-small-button" data-action="addMonth">
           <i class="fa-solid fa-plus"></i> Add month
         </button>
       </header>
       <div class="pc-settings-column-headings pc-month-columns">
-        <span>Month name</span><span>Abbr.</span><span>Days</span><span></span>
+        <span>Month name</span><span>Abbr.</span><span>Days</span><span>Season</span><span></span>
       </div>
       <div class="pc-settings-rows" data-month-rows>
         {{#each months}}
@@ -90,6 +135,12 @@
             <input type="text" data-month-abbr value="{{abbr}}" maxlength="3" aria-label="Month abbreviation"
                    placeholder="Jan">
             <input type="number" data-month-days value="{{days}}" min="1" step="1" aria-label="Days in month">
+            <select data-month-season aria-label="Month season">
+              <option value="">— None —</option>
+              {{#each seasonOptions}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+              {{/each}}
+            </select>
             <span class="pc-row-actions">
               <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="-1"
                       data-tooltip="Move month up" aria-label="Move month up">
@@ -216,11 +267,34 @@
       {{/unless}}
     </section>
 
+    <template data-season-template>
+      <div class="pc-settings-row pc-season-row">
+        <input type="hidden" data-season-id value="">
+        <input type="text" data-season-name value="Season" aria-label="Season name" placeholder="Spring">
+        <input type="text" data-season-icon value="fa-solid fa-leaf" aria-label="Season icon class"
+               placeholder="fa-solid fa-leaf">
+        <span class="pc-season-icon-preview" style="color: #7fb069"><i class="fa-solid fa-leaf" data-season-icon-preview
+              aria-hidden="true"></i></span>
+        <input type="color" data-season-color value="#7fb069" aria-label="Season color">
+        <span class="pc-row-actions">
+          <button type="button" class="pc-mini-button" data-action="moveSeason" data-direction="-1"
+                  data-tooltip="Move season up" aria-label="Move season up"><i class="fa-solid fa-arrow-up"></i></button>
+          <button type="button" class="pc-mini-button" data-action="moveSeason" data-direction="1"
+                  data-tooltip="Move season down" aria-label="Move season down"><i class="fa-solid fa-arrow-down"></i></button>
+          <button type="button" class="pc-mini-button pc-danger" data-action="removeSeason"
+                  data-tooltip="Remove season" aria-label="Remove season"><i class="fa-solid fa-trash"></i></button>
+        </span>
+      </div>
+    </template>
+
     <template data-month-template>
       <div class="pc-settings-row pc-month-row">
         <input type="text" data-month-name value="Month" aria-label="Month name" placeholder="Month name">
         <input type="text" data-month-abbr value="Mon" maxlength="3" aria-label="Month abbreviation" placeholder="Mon">
         <input type="number" data-month-days value="30" min="1" step="1" aria-label="Days in month">
+        <select data-month-season aria-label="Month season">
+          <option value="">— None —</option>
+        </select>
         <span class="pc-row-actions">
           <button type="button" class="pc-mini-button" data-action="moveMonth" data-direction="-1"
                   data-tooltip="Move month up" aria-label="Move month up"><i class="fa-solid fa-arrow-up"></i></button>

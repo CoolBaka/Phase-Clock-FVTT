@@ -9,6 +9,7 @@ import {
   getEventPhaseNames,
   getEventsForDate,
   getPhaseLayout,
+  getSeasonForMonth,
   getSpecialDayForDate,
   makeId,
   safeColor
@@ -42,7 +43,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       resizable: false
     },
     position: {
-      width: 590,
+      width: 548,
       height: "auto",
       left: 160,
       top: 72
@@ -117,16 +118,18 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const firstOfMonth = dateFromParts(calendar, this.#displayYear, this.#displayMonth, 0);
     const daysInMonth = calendar.months[this.#displayMonth].days;
     const weekLength = calendar.weekdays.length;
+    const leadingDays = firstOfMonth.weekdayIndex;
+    const gridDays = Math.ceil((leadingDays + daysInMonth) / weekLength) * weekLength;
     const cells = [];
 
-    for ( let i = 0; i < firstOfMonth.weekdayIndex; i++ ) cells.push({ blank: true });
-
-    for ( let day = 0; day < daysInMonth; day++ ) {
-      const absoluteDay = firstOfMonth.absoluteDay + day;
+    for ( let cellIndex = 0; cellIndex < gridDays; cellIndex++ ) {
+      const absoluteDay = firstOfMonth.absoluteDay + cellIndex - leadingDays;
       const cellDate = dateFromAbsolute(calendar, absoluteDay);
+      const outside = cellDate.year !== this.#displayYear || cellDate.month !== this.#displayMonth;
       const special = getSpecialDayForDate(calendar, specialDays, cellDate);
       const dayEvents = getEventsForDate(calendar, events, cellDate);
       const classes = [];
+      if ( outside ) classes.push("outside");
       if ( absoluteDay === state.day ) classes.push("current");
       if ( absoluteDay === this.#selectedDay ) classes.push("selected");
       if ( special ) classes.push("special");
@@ -144,8 +147,9 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
       cells.push({
         blank: false,
-        day: day + 1,
+        day: cellDate.day + 1,
         absoluteDay,
+        outside,
         classes: classes.join(" "),
         selected: absoluteDay === this.#selectedDay,
         current: absoluteDay === state.day,
@@ -161,8 +165,6 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     }
 
-    while ( cells.length % weekLength !== 0 ) cells.push({ blank: true });
-
     const selectedDate = this.#selectedDay === null ? null : dateFromAbsolute(calendar, this.#selectedDay);
     const selectedSpecial = selectedDate ? getSpecialDayForDate(calendar, specialDays, selectedDate) : null;
     const panel = selectedDate ? this.#prepareDayPanel(snapshot, selectedDate, selectedSpecial) : null;
@@ -171,6 +173,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       calendarName: calendar.name,
       monthName: calendar.months[this.#displayMonth].name,
       year: this.#displayYear,
+      season: getSeasonForMonth(calendar, this.#displayMonth),
       weekdays: calendar.weekdays,
       weekLength,
       cells,
@@ -274,7 +277,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #applyWindowWidth() {
     const weekLength = phaseClockEngine.calendar.weekdays.length;
-    const gridWidth = (weekLength * 64) + (Math.max(0, weekLength - 1) * 5);
+    const gridWidth = (weekLength * 58) + (Math.max(0, weekLength - 1) * 5);
     const baseWidth = gridWidth + 32 + 68 + 2 + 10;
     const target = baseWidth + (this.#dayPanelOpen ? 322 : 0);
     if ( Math.abs(Number(this.position.width) - target) > 1 ) {

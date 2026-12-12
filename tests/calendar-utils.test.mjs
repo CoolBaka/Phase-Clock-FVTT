@@ -19,9 +19,12 @@ import {
   resolveMoonPhaseTarget,
   buildWedges,
   getEventLabel,
+  getSeasonForMonth,
+  getSeasonForAbsolute,
+  safeIconClass,
   normalizeTheme
 } from "../scripts/calendar-utils.mjs";
-import { DEFAULT_CALENDAR, DEFAULT_SPECIAL_DAYS, DEFAULT_STATE, DEFAULT_THEME, PHASE_PALETTE } from "../scripts/constants.mjs";
+import { DEFAULT_CALENDAR, DEFAULT_SEASONS, DEFAULT_SPECIAL_DAYS, DEFAULT_STATE, DEFAULT_THEME, PHASE_PALETTE } from "../scripts/constants.mjs";
 
 const calendar = normalizeCalendar(DEFAULT_CALENDAR);
 const specials = normalizeSpecialDays(DEFAULT_SPECIAL_DAYS, calendar);
@@ -33,6 +36,44 @@ test("default calendar starts at year 0 and current time is January 1, 2000", ()
   assert.equal(start.weekdayName, "Monday");
   assert.equal(DEFAULT_STATE.day, 730000);
   assert.equal(formatDateLong(calendar, DEFAULT_STATE.day), "Saturday, January 1st, 2000");
+});
+
+test("default seasons are assigned to months and the current date", () => {
+  assert.equal(calendar.seasons.length, DEFAULT_SEASONS.length);
+  assert.equal(getSeasonForMonth(calendar, 0).name, "Winter");
+  assert.equal(getSeasonForMonth(calendar, 3).name, "Spring");
+  assert.equal(getSeasonForMonth(calendar, 8).name, "Autumn");
+  assert.equal(getSeasonForAbsolute(calendar, DEFAULT_STATE.day).name, "Winter");
+});
+
+test("custom seasons are normalized and only valid assignments survive", () => {
+  const custom = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    seasons: [
+      { id: "monsoon", name: "Monsoon", icon: "fa-solid fa-cloud-rain", color: "#3399ff" },
+      { name: "Dry", icon: "bad\" onload=\"x", color: "#cc8833" }
+    ],
+    months: [
+      { name: "First", days: 10, season: "monsoon" },
+      { name: "Second", days: 10, season: "missing" }
+    ]
+  });
+  assert.equal(getSeasonForMonth(custom, 0).name, "Monsoon");
+  assert.equal(custom.months[1].season, "");
+  assert.equal(custom.seasons[1].icon, DEFAULT_SEASONS[1].icon);
+  assert.equal(safeIconClass("fa-solid fa-sun"), "fa-solid fa-sun");
+  assert.equal(safeIconClass("fa-solid fa-sun; color: red"), "fa-solid fa-leaf");
+});
+
+test("an explicitly empty season list stays empty", () => {
+  const custom = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    seasons: [],
+    months: [{ name: "First", days: 10, season: "winter" }]
+  });
+  assert.deepEqual(custom.seasons, []);
+  assert.equal(custom.months[0].season, "");
+  assert.equal(getSeasonForMonth(custom, 0), null);
 });
 
 test("date conversion preserves custom dates", () => {

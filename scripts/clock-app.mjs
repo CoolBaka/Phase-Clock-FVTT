@@ -130,6 +130,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return {
       dateLabel: snapshot.dateLabel,
       dateLong: snapshot.dateLong,
+      season: snapshot.season,
       phaseName: snapshot.phase.name,
       phaseColor: snapshot.phase.color,
       pointerRotation: pointerRotation(progress),

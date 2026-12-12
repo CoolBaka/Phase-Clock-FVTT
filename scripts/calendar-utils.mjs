@@ -1,8 +1,10 @@
 import {
   DEFAULT_CALENDAR,
+  DEFAULT_SEASONS,
   DEFAULT_THEME,
   MOON_PHASE_NAMES,
-  PHASE_PALETTE
+  PHASE_PALETTE,
+  SEASON_PALETTE
 } from "./constants.mjs";
 
 /* -------------------------------------------------------------------------- */
@@ -51,6 +53,13 @@ export function safeColor(value, fallback=PHASE_PALETTE[0]) {
   return fallback;
 }
 
+export function safeIconClass(value, fallback="fa-solid fa-leaf") {
+  if ( typeof value !== "string" ) return fallback;
+  const icon = value.trim();
+  if ( !icon ) return fallback;
+  return /^[a-z0-9\s-]+$/i.test(icon) ? icon : fallback;
+}
+
 export function ordinal(number) {
   const n = Math.abs(Math.trunc(number));
   const suffix = (n % 100 >= 11 && n % 100 <= 13) ? "th"
@@ -89,9 +98,31 @@ function normalizePhases(phases, fallback=DEFAULT_CALENDAR.phases) {
   });
 }
 
+function normalizeSeasons(raw) {
+  const source = Array.isArray(raw) ? raw : DEFAULT_SEASONS;
+  const usedIds = new Set();
+  return source.map((rawSeason, index) => {
+    const season = (rawSeason && typeof rawSeason === "object") ? rawSeason : {};
+    let baseId = slugify(season.id || season.name, `season-${index + 1}`);
+    let id = baseId;
+    let count = 2;
+    while ( usedIds.has(id) ) id = `${baseId}-${count++}`;
+    usedIds.add(id);
+    return {
+      id,
+      name: String(season.name ?? `Season ${index + 1}`).trim() || `Season ${index + 1}`,
+      icon: safeIconClass(season.icon,
+        DEFAULT_SEASONS[index % DEFAULT_SEASONS.length]?.icon ?? "fa-solid fa-leaf"),
+      color: safeColor(season.color, SEASON_PALETTE[index % SEASON_PALETTE.length])
+    };
+  });
+}
+
 export function normalizeCalendar(raw) {
   const source = (raw && typeof raw === "object") ? raw : {};
   const fallback = DEFAULT_CALENDAR;
+  const hasConfiguredSeasons = Array.isArray(source.seasons);
+  const seasons = normalizeSeasons(source.seasons);
 
   const weekdays = (Array.isArray(source.weekdays) ? source.weekdays : fallback.weekdays)
     .map((day, index) => String(day ?? "").trim() || `Day ${index + 1}`);
@@ -102,13 +133,21 @@ export function normalizeCalendar(raw) {
       const month = (rawMonth && typeof rawMonth === "object") ? rawMonth : {};
       const name = String(month.name ?? `Month ${index + 1}`).trim() || `Month ${index + 1}`;
       const abbr = String(month.abbr ?? name.slice(0, 3)).trim().slice(0, 3);
+      const seasonValue = String(month.season ?? "").trim();
+      let season = seasons.find(entry =>
+        entry.id === seasonValue || entry.name.toLowerCase() === seasonValue.toLowerCase())?.id ?? "";
+      if ( !season && !seasonValue && !hasConfiguredSeasons ) {
+        season = fallback.months[index]?.season ?? "";
+        if ( !seasons.some(entry => entry.id === season) ) season = "";
+      }
       return {
         name,
         abbr: abbr || name.slice(0, 3),
-        days: Math.max(1, asInteger(month.days, 30))
+        days: Math.max(1, asInteger(month.days, 30)),
+        season
       };
     });
-  if ( !months.length ) months.push({ name: "Month 1", days: 30 });
+  if ( !months.length ) months.push({ name: "Month 1", days: 30, season: "" });
 
   const usedMoonIds = new Set();
   const moons = (Array.isArray(source.moons) ? source.moons : fallback.moons)
@@ -137,6 +176,7 @@ export function normalizeCalendar(raw) {
     weekdayOffset,
     weekdays,
     months,
+    seasons,
     phases: normalizePhases(source.phases, fallback.phases),
     moons
   };
@@ -305,6 +345,21 @@ export function formatDateShort(calendar, absoluteDay) {
 export function formatDateLong(calendar, absoluteDay) {
   const date = dateFromAbsolute(calendar, absoluteDay);
   return `${date.weekdayName}, ${date.monthName} ${ordinal(date.day + 1)}, ${date.year}`;
+}
+
+export function getSeasonForMonth(calendar, monthIndex) {
+  const months = calendar?.months ?? [];
+  const month = months[clamp(asInteger(monthIndex, 0), 0, Math.max(0, months.length - 1))];
+  if ( !month?.season ) return null;
+  return (calendar.seasons ?? []).find(season => season.id === month.season) ?? null;
+}
+
+export function getSeasonForDate(calendar, date) {
+  return getSeasonForMonth(calendar, date?.month);
+}
+
+export function getSeasonForAbsolute(calendar, absoluteDay) {
+  return getSeasonForDate(calendar, dateFromAbsolute(calendar, absoluteDay));
 }
 
 /* -------------------------------------------------------------------------- */

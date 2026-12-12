@@ -1,11 +1,13 @@
 import {
   asInteger,
+  makeId,
   safeColor
 } from "./calendar-utils.mjs";
-import { PHASE_PALETTE } from "./constants.mjs";
+import { PHASE_PALETTE, SEASON_PALETTE } from "./constants.mjs";
 import { phaseClockEngine } from "./engine.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
 
 function makeRowFromTemplate(container, template) {
   if ( !container || !template ) return null;
@@ -41,6 +43,9 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       addMonth: PhaseClockSettingsApp.#onAddMonth,
       removeMonth: PhaseClockSettingsApp.#onRemoveMonth,
       moveMonth: PhaseClockSettingsApp.#onMoveMonth,
+      addSeason: PhaseClockSettingsApp.#onAddSeason,
+      removeSeason: PhaseClockSettingsApp.#onRemoveSeason,
+      moveSeason: PhaseClockSettingsApp.#onMoveSeason,
       addWeekday: PhaseClockSettingsApp.#onAddWeekday,
       removeWeekday: PhaseClockSettingsApp.#onRemoveWeekday,
       moveWeekday: PhaseClockSettingsApp.#onMoveWeekday,
@@ -86,7 +91,15 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       startYear: calendar.startYear,
       weekdayOffset: calendar.weekdayOffset,
       weekdays: calendar.weekdays,
-      months: calendar.months.map((month, index) => ({ ...month, index })),
+      months: calendar.months.map((month, index) => ({
+        ...month,
+        index,
+        seasonOptions: calendar.seasons.map(season => ({
+          ...season,
+          selected: season.id === month.season
+        }))
+      })),
+      seasons: calendar.seasons,
       phases: calendar.phases,
       moons: calendar.moons,
       currentTime: {
@@ -127,6 +140,35 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
         this.#save(form);
       });
     }
+
+    const seasonRows = this.element.querySelector("[data-season-rows]");
+    seasonRows?.addEventListener("input", event => {
+      const row = event.target.closest(".pc-season-row");
+      if ( !row ) return;
+      if ( event.target.matches("[data-season-icon]") ) {
+        const preview = row.querySelector("[data-season-icon-preview]");
+        if ( preview ) preview.className = event.target.value.trim() || "fa-solid fa-leaf";
+      }
+      if ( event.target.matches("[data-season-name]") ) this.#syncMonthSeasonOptions();
+      if ( event.target.matches("[data-season-color]") ) {
+        const preview = row.querySelector(".pc-season-icon-preview");
+        if ( preview ) preview.style.color = event.target.value;
+      }
+    });
+  }
+
+  #syncMonthSeasonOptions() {
+    const rows = this.element.querySelectorAll("[data-season-rows] .pc-season-row");
+    const seasons = Array.from(rows).map((row, index) => ({
+      id: row.querySelector("[data-season-id]")?.value?.trim() || `season-${index + 1}`,
+      name: row.querySelector("[data-season-name]")?.value?.trim() || `Season ${index + 1}`
+    }));
+    for ( const select of this.element.querySelectorAll("[data-month-season]") ) {
+      const current = select.value;
+      select.innerHTML = `<option value="">— None —</option>`
+        + seasons.map(season => `<option value="${escape(season.id)}">${escape(season.name)}</option>`).join("");
+      select.value = seasons.some(season => season.id === current) ? current : "";
+    }
   }
 
   _onClose(options) {
@@ -163,6 +205,17 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       const count = container.querySelectorAll(".pc-settings-row").length;
       row.querySelector("[data-moon-name]").value = `Moon ${count}`;
     }
+    else if ( kind === "season" ) {
+      const count = container.querySelectorAll(".pc-settings-row").length;
+      const icon = "fa-solid fa-leaf";
+      row.querySelector("[data-season-id]").value = makeId("season");
+      row.querySelector("[data-season-name]").value = `Season ${count}`;
+      row.querySelector("[data-season-icon]").value = icon;
+      row.querySelector("[data-season-icon-preview]").className = icon;
+      row.querySelector("[data-season-color]").value = SEASON_PALETTE[(count - 1) % SEASON_PALETTE.length];
+      row.querySelector(".pc-season-icon-preview").style.color = SEASON_PALETTE[(count - 1) % SEASON_PALETTE.length];
+    }
+    this.#syncMonthSeasonOptions();
     row.scrollIntoView({ block: "nearest" });
   }
 
@@ -180,6 +233,10 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
 
   static #onAddMoon() {
     this.#addRow("moon");
+  }
+
+  static #onAddSeason() {
+    this.#addRow("season");
   }
 
   #removeRow(target, selector, minimum, label) {
@@ -209,8 +266,20 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     this.#removeRow(target, ".pc-settings-row", 0, "moon");
   }
 
+  static #onRemoveSeason(event, target) {
+    const row = target.closest(".pc-season-row");
+    if ( !row ) return;
+    row.remove();
+    this.#syncMonthSeasonOptions();
+  }
+
   static #onMoveMonth(event, target) {
     this.#moveRow(target);
+  }
+
+  static #onMoveSeason(event, target) {
+    this.#moveRow(target);
+    this.#syncMonthSeasonOptions();
   }
 
   static #onMoveWeekday(event, target) {
@@ -257,7 +326,15 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     const months = Array.from(form.querySelectorAll("[data-month-rows] .pc-settings-row")).map(row => ({
       name: row.querySelector("[data-month-name]")?.value?.trim() || "Month",
       abbr: row.querySelector("[data-month-abbr]")?.value?.trim() || "",
-      days: Math.max(1, asInteger(row.querySelector("[data-month-days]")?.value, 30))
+      days: Math.max(1, asInteger(row.querySelector("[data-month-days]")?.value, 30)),
+      season: row.querySelector("[data-month-season]")?.value?.trim() || ""
+    }));
+    const seasons = Array.from(form.querySelectorAll("[data-season-rows] .pc-settings-row")).map((row, index) => ({
+      id: row.querySelector("[data-season-id]")?.value?.trim() || "",
+      name: row.querySelector("[data-season-name]")?.value?.trim() || `Season ${index + 1}`,
+      icon: row.querySelector("[data-season-icon]")?.value?.trim() || "fa-solid fa-leaf",
+      color: safeColor(row.querySelector("[data-season-color]")?.value,
+        SEASON_PALETTE[index % SEASON_PALETTE.length])
     }));
     const weekdays = Array.from(form.querySelectorAll("[data-weekday-rows] .pc-settings-row")).map((row, index) =>
       row.querySelector("[data-weekday-name]")?.value?.trim() || `Day ${index + 1}`);
@@ -283,6 +360,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       weekdayOffset: asInteger(form.querySelector("[data-weekday-offset]")?.value, 0),
       weekdays,
       months,
+      seasons,
       phases,
       moons
     };

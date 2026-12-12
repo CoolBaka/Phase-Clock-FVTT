@@ -137,6 +137,17 @@
   pointer-events: none;
 }
 
+.phase-clock-clock .pc-clock-base {
+  position: absolute;
+  left: 9.09%;
+  right: 9.09%;
+  top: 91.4%;
+  height: 4px;
+  background: var(--pc-clock-inner);
+  pointer-events: none;
+  z-index: 1;
+}
+
 .phase-clock-clock .pc-wedge {
   pointer-events: auto;
   cursor: pointer;
@@ -241,9 +252,27 @@ body.pc-hud-dragging {
   z-index: 2;
 }
 
+.pc-clock-date-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  pointer-events: none;
+}
+
+.pc-clock-season {
+  flex: 0 0 auto;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: help;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
 .pc-clock-date {
   pointer-events: auto;
-  max-width: 124px;
+  max-width: 99px;
   padding: 0 3px;
   border: 0;
   border-radius: 4px;
@@ -442,6 +471,22 @@ body.pc-hud-dragging {
   text-align: center;
 }
 
+.pc-calendar-season {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  font-family: var(--pc-font-heading);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+}
+
+.pc-calendar-season i {
+  font-size: 11px;
+}
+
 .pc-calendar-heading h2 {
   margin: 0;
   color: var(--pc-text);
@@ -499,28 +544,28 @@ body.pc-hud-dragging {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  padding: 14px 16px 10px;
+  padding: 12px 16px 8px;
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
 
 .pc-weekdays {
   display: grid;
-  grid-template-columns: repeat(var(--pc-week-length), 64px);
+  grid-template-columns: repeat(var(--pc-week-length), 58px);
   justify-content: start;
   gap: 5px;
-  padding: 0 1px 6px;
+  padding: 0 1px 5px;
 }
 
 .pc-weekday {
   min-width: 0;
-  padding-bottom: 4px;
+  padding-bottom: 3px;
   border-bottom: 1px solid color-mix(in srgb, var(--pc-border) 26%, transparent);
   color: var(--pc-muted);
   font-family: var(--pc-font-heading);
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.055em;
+  letter-spacing: 0.03em;
   text-align: center;
   text-transform: uppercase;
   overflow: hidden;
@@ -530,7 +575,7 @@ body.pc-hud-dragging {
 
 .pc-calendar-grid {
   display: grid;
-  grid-template-columns: repeat(var(--pc-week-length), 64px);
+  grid-template-columns: repeat(var(--pc-week-length), 58px);
   justify-content: start;
   gap: 5px;
 }
@@ -540,13 +585,13 @@ body.pc-hud-dragging {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: 64px;
-  height: 100px;
-  min-width: 64px;
-  min-height: 100px;
-  padding: 6px 6px 5px;
+  width: 58px;
+  height: 50px;
+  min-width: 58px;
+  min-height: 50px;
+  padding: 4px 5px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 5px;
   box-sizing: border-box;
   justify-content: flex-start;
   background: var(--pc-row-bg);
@@ -554,8 +599,18 @@ body.pc-hud-dragging {
   font-family: var(--pc-font-primary);
   text-align: left;
   cursor: pointer;
-  transition: background 110ms ease, border-color 110ms ease, transform 110ms ease;
+  transition: background 110ms ease, border-color 110ms ease, transform 110ms ease, opacity 110ms ease;
   overflow: hidden;
+}
+
+.pc-calendar-day.outside {
+  opacity: 0.42;
+}
+
+.pc-calendar-day.outside:hover,
+.pc-calendar-day.outside:focus-visible,
+.pc-calendar-day.outside.selected {
+  opacity: 1;
 }
 
 .pc-calendar-day:hover:not(.pc-calendar-blank),
@@ -595,7 +650,7 @@ body.pc-hud-dragging {
 .pc-day-number {
   color: var(--pc-text);
   font-family: var(--pc-font-heading);
-  font-size: 18px;
+  font-size: 15px;
   line-height: 1;
   font-weight: 500;
 }
@@ -608,9 +663,9 @@ body.pc-hud-dragging {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   width: 100%;
-  max-height: 45px;
+  max-height: 26px;
   margin-top: auto;
   overflow: hidden;
 }
@@ -619,13 +674,13 @@ body.pc-hud-dragging {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   flex: 0 0 auto;
   border: 1px solid color-mix(in srgb, var(--pc-border) 36%, transparent);
   border-radius: 50%;
   background: color-mix(in srgb, var(--pc-panel) 58%, transparent);
-  font-size: 7px;
+  font-size: 6px;
   line-height: 1;
 }
 
@@ -641,10 +696,10 @@ body.pc-hud-dragging {
 
 .pc-day-current-marker {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 5px;
-  height: 5px;
+  top: 4px;
+  right: 4px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: var(--pc-accent);
   box-shadow: 0 0 5px color-mix(in srgb, var(--pc-accent) 65%, transparent);
@@ -654,7 +709,7 @@ body.pc-hud-dragging {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 10px 2px 0;
+  padding: 7px 2px 0;
   color: var(--pc-muted);
   font-size: 10px;
 }
@@ -1379,7 +1434,11 @@ body.pc-hud-dragging {
 }
 
 .pc-month-columns {
-  grid-template-columns: minmax(0, 1fr) 58px 64px 83px;
+  grid-template-columns: minmax(0, 1fr) 52px 44px minmax(100px, 0.85fr) 83px;
+}
+
+.pc-season-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 24px 40px 83px;
 }
 
 .pc-phase-columns {
@@ -1414,7 +1473,25 @@ body.pc-hud-dragging {
 }
 
 .pc-month-row {
-  grid-template-columns: minmax(0, 1fr) 58px 64px 83px;
+  grid-template-columns: minmax(0, 1fr) 52px 44px minmax(100px, 0.85fr) 83px;
+}
+
+.pc-season-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 24px 40px 83px;
+}
+
+.pc-month-row select {
+  min-width: 0;
+  font-size: 10.5px;
+}
+
+.pc-season-icon-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
 }
 
 .pc-weekday-row {

@@ -146,7 +146,7 @@ Hooks.once("ready", async () => {
     await phaseClockEngine.init();
 
     const api = {
-      version: game.modules.get(MODULE_ID)?.version ?? "0.1.1",
+      version: game.modules.get(MODULE_ID)?.version ?? "0.1.2",
       advanceTime: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
       reduceTime: (phases=1, options={}) => phaseClockEngine.reduce(phases, options),
       advancePhases: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
@@ -159,6 +159,7 @@ Hooks.once("ready", async () => {
       changeMoonPhase: (moonId, phase, options={}) => phaseClockEngine.setMoonPhase(moonId, phase, options),
       getCurrentPhase: () => phaseClockEngine.getCurrentPhase(),
       getCurrentPhases: () => phaseClockEngine.getCurrentPhases(),
+      getCurrentSeason: () => phaseClockEngine.getCurrentSeason(),
       getPhases: () => phaseClockEngine.getCurrentPhases(),
       getMoonPhases: () => phaseClockEngine.getMoonPhases(),
       getCurrentDate: () => phaseClockEngine.getCurrentDate(),

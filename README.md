@@ -8,9 +8,12 @@ modules and systems.
 
 - A themeable half-circle phase clock with a weighted pie chart.
 - Animated time changes, including long jumps that finish in at most six seconds.
-- A full calendar view with selectable days.
+- A full calendar view with selectable days, including grayed-out days from the
+  adjacent months.
 - GM-configurable calendar:
-  - Any number of months, each with its own name, three-letter abbreviation, and length.
+  - Any number of months, each with its own name, three-letter abbreviation, length,
+    and season.
+  - Any number of seasons, each with a name, icon, and color.
   - Any number of weekdays, in any order.
   - Any number of day phases, with editable order, relative length, and color.
   - Any number of moons, with a name, color, cycle length, and starting offset.
@@ -54,8 +57,12 @@ The module manifest is at the repository root.
 ## Using the calendar
 
 - Click the date inside the clock to open the calendar.
-- Days use fixed 64 × 100 px tiles. Special days show a star marker; each event on a
+- Days use compact 58 × 50 px tiles. Special days show a star marker; each event on a
   day shows a calendar icon, with hover details.
+- The calendar header shows the displayed month's season name and icon. The clock shows
+  the current season as colored icons on both sides of its date.
+- Days from the previous and next months fill the first and last rows. They are grayed
+  out but remain selectable.
 - Click a day to select it.
 - The right-side rail contains:
   - **Note** — opens the selected day's menu. It is disabled until a day is selected.
@@ -85,9 +92,13 @@ The module manifest is at the repository root.
 
 Open **Setup** from the calendar rail, or go to **Game Settings → Phase Clock**.
 
-The settings window controls the calendar name, start year, weekday offset, months
-(names, abbreviations, and day counts), weekdays, default phases, and moons. It also
-contains a current-time setter.
+The settings window controls the calendar name, start year, weekday offset, seasons
+(names, icons, and colors), months (names, abbreviations, day counts, and assigned
+season), weekdays, default phases, and moons. It also contains a current-time setter.
+
+Season icons use Font Awesome classes such as `fa-solid fa-leaf`. If an icon class is
+invalid, the module falls back to a leaf icon. Removing a season clears that assignment
+from any month that used it.
 
 Month abbreviations are limited to three characters and are used by the clock's date
 label. Full month names remain in the calendar header and long date labels.
@@ -135,6 +146,9 @@ game.phaseClock.getCurrentPhase();
 
 game.phaseClock.getCurrentPhases();
 // Array of every phase for the current day. Exactly one has current: true.
+
+game.phaseClock.getCurrentSeason();
+// { id, name, icon, color } for the current month's season, or null.
 
 game.phaseClock.getCalendar();
 game.phaseClock.getSpecialDays();
@@ -273,9 +287,10 @@ changes. `type` is `"calendar"`, `"specialDays"`, or `"events"`.
 
 ## Data shapes
 
-Internal world settings store months, weekdays, phase ids, moon offsets, and event
-dates using zero-based month/day indices. Public date and event methods use 1-based
-months and days so they read naturally to other module authors.
+Internal world settings store months, weekdays, seasons, phase ids, moon offsets, and
+event dates using zero-based month/day indices. Public date and event methods use
+1-based months and days so they read naturally to other module authors. Each month
+stores the id of its season, so renaming a season keeps existing assignments.
 
 Default phases are configured as ordinary calendar data, while a special day stores
 its own copy of the phase list. Events refer to phase **ids**, not positions, so

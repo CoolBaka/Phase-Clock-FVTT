@@ -5,6 +5,12 @@
       <i class="fa-solid fa-chevron-left"></i>
     </button>
     <div class="pc-calendar-heading">
+      {{#if season}}
+        <div class="pc-calendar-season" style="color: {{season.color}}">
+          <i class="{{season.icon}}" aria-hidden="true"></i>
+          <span>{{season.name}}</span>
+        </div>
+      {{/if}}
       <h2>{{monthName}} <span>{{year}}</span></h2>
       <p>{{calendarName}} · Today: {{todayLabel}}</p>
     </div>

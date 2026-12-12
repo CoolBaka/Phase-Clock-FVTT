@@ -27,6 +27,20 @@ export const PHASE_PALETTE = Object.freeze([
   "#8b4a3d"
 ]);
 
+export const SEASON_PALETTE = Object.freeze([
+  "#7fb069",
+  "#e0b34c",
+  "#c97b4a",
+  "#6f9fc8"
+]);
+
+export const DEFAULT_SEASONS = Object.freeze([
+  { id: "spring", name: "Spring", icon: "fa-solid fa-seedling", color: SEASON_PALETTE[0] },
+  { id: "summer", name: "Summer", icon: "fa-solid fa-sun", color: SEASON_PALETTE[1] },
+  { id: "autumn", name: "Autumn", icon: "fa-solid fa-leaf", color: SEASON_PALETTE[2] },
+  { id: "winter", name: "Winter", icon: "fa-solid fa-snowflake", color: SEASON_PALETTE[3] }
+]);
+
 export const MOON_PHASE_NAMES = Object.freeze([
   "New Moon",
   "Waxing Crescent",
@@ -69,19 +83,20 @@ export const DEFAULT_CALENDAR = Object.freeze({
   weekdayOffset: 1,
   weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   months: [
-    { name: "January", abbr: "Jan", days: 31 },
-    { name: "February", abbr: "Feb", days: 28 },
-    { name: "March", abbr: "Mar", days: 31 },
-    { name: "April", abbr: "Apr", days: 30 },
-    { name: "May", abbr: "May", days: 31 },
-    { name: "June", abbr: "Jun", days: 30 },
-    { name: "July", abbr: "Jul", days: 31 },
-    { name: "August", abbr: "Aug", days: 31 },
-    { name: "September", abbr: "Sep", days: 30 },
-    { name: "October", abbr: "Oct", days: 31 },
-    { name: "November", abbr: "Nov", days: 30 },
-    { name: "December", abbr: "Dec", days: 31 }
+    { name: "January", abbr: "Jan", days: 31, season: "winter" },
+    { name: "February", abbr: "Feb", days: 28, season: "winter" },
+    { name: "March", abbr: "Mar", days: 31, season: "spring" },
+    { name: "April", abbr: "Apr", days: 30, season: "spring" },
+    { name: "May", abbr: "May", days: 31, season: "spring" },
+    { name: "June", abbr: "Jun", days: 30, season: "summer" },
+    { name: "July", abbr: "Jul", days: 31, season: "summer" },
+    { name: "August", abbr: "Aug", days: 31, season: "summer" },
+    { name: "September", abbr: "Sep", days: 30, season: "autumn" },
+    { name: "October", abbr: "Oct", days: 31, season: "autumn" },
+    { name: "November", abbr: "Nov", days: 30, season: "autumn" },
+    { name: "December", abbr: "Dec", days: 31, season: "winter" }
   ],
+  seasons: DEFAULT_SEASONS,
   phases: DEFAULT_PHASES,
   moons: [
     {

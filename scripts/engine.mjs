@@ -22,6 +22,7 @@ import {
   getEventsForDate,
   getMoonView,
   getPhaseLayout,
+  getSeasonForMonth,
   makeId,
   normalizeCalendar,
   normalizeEvents,
@@ -103,6 +104,7 @@ export class PhaseClockEngine {
     const layout = getPhaseLayout(calendar, specialDays, state.day);
     const current = layout.entries[state.phase] ?? layout.entries[0];
     const dayFraction = getDayProgress(calendar, specialDays, state, "center");
+    const season = getSeasonForMonth(calendar, date.month);
     const special = specialDays.find(entry => {
       if ( entry.month !== date.month || entry.day !== date.day ) return false;
       return entry.repeatYearly !== false || entry.year === date.year;
@@ -124,6 +126,7 @@ export class PhaseClockEngine {
         width: (entry.end - entry.start)
       })),
       special,
+      season,
       dayFraction,
       dateLabel: formatDateShort(calendar, state.day),
       dateLong: formatDateLong(calendar, state.day),
@@ -161,6 +164,11 @@ export class PhaseClockEngine {
       ...phase,
       current: phase.active
     }));
+  }
+
+  getCurrentSeason() {
+    const season = this.getSnapshot().season;
+    return season ? clone(season) : null;
   }
 
   getMoonPhases() {
