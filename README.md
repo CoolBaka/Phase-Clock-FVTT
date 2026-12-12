@@ -54,6 +54,8 @@ The module manifest is at the repository root.
 ## Using the calendar
 
 - Click the date inside the clock to open the calendar.
+- Days use fixed 64 × 100 px tiles. Special days show a star marker; each event on a
+  day shows a calendar icon, with hover details.
 - Click a day to select it.
 - The right-side rail contains:
   - **Note** — opens the selected day's menu. It is disabled until a day is selected.
@@ -62,7 +64,10 @@ The module manifest is at the repository root.
   - **Move** — jumps the world time to the first phase of the selected day.
 - Drag the clock by its face or moon icons. The HUD position is stored locally.
 - Hover a moon icon to see the moon name, phase name, and illumination. Moons are
-  drawn inside the final phase wedge of the clock.
+  drawn inside the final phase wedge, offset toward its end so the clock hand does not
+  cover them.
+- Events attached to a phase appear as small calendar icons inside that phase slice.
+  Hover one for the event name and description.
 - The previous/next phase arrows sit directly beside the current phase name and use a
   borderless, background-free style.
 - Click any phase wedge to set the clock to that phase. If the phase has already
@@ -91,8 +96,9 @@ Month lengths are fixed per month. The module does not currently model leap year
 If a special day or event refers to a month/day that no longer exists after a calendar
 change, it simply does not occur on that date.
 
-The default date is **January 1, 2026**, phase 0. The default calendar is a
-fixed-length Gregorian-style calendar with a Sunday-first week.
+The default calendar starts at **year 0**, and the default current date is
+**January 1, 2000**, phase 0. The default calendar is a fixed-length Gregorian-style
+calendar with a Sunday-first week.
 
 ## Permissions
 
@@ -102,6 +108,7 @@ fixed-length Gregorian-style calendar with a Sunday-first week.
 - Time commands, event creation through the API, and moon changes made by a non-GM are
   relayed to a connected GM through a module socket and then written as world settings.
 - Themes are stored as a **client** setting, so each user can customize their own view.
+  A GM can also broadcast a theme to every client through the API.
 
 ## API
 
@@ -179,6 +186,7 @@ await game.phaseClock.addEvent({
   year: 2026,
   month: 7,       // 1-based
   day: 4,         // 1-based
+  name: "Harbor fireworks",
   description: "Fireworks over the harbor",
   phases: ["evening", "night"], // phase ids (or phase names, or zero-based indices)
   alarm: true,
@@ -194,6 +202,8 @@ convenience input forms:
 - `repeatable: true`, `repeatType: "weekly"`, `repeatEvery: 2`.
 
 The method returns the created event, including a friendly `startDate` object.
+`name` is optional; when omitted, the description is used as the event's title. When a
+name is provided, the description may be omitted too.
 
 ### Moon phases
 
@@ -209,6 +219,33 @@ await game.phaseClock.changeMoonPhase("Luna", 0.25); // alias, 25% through the c
 `phase` is a fraction of the lunar cycle from 0 to 1. Strings such as `"Full Moon"`
 or `"Waxing Crescent"` are also accepted. The setter adjusts the moon's stored offset
 so its phase at the current world time becomes the requested value.
+
+### Themes
+
+Themes use the same shape as the client theme editor. Any missing field falls back to
+the default theme. All methods accept a full or partial theme object.
+
+```js
+game.phaseClock.getTheme();
+
+// Change only this client's theme.
+await game.phaseClock.setTheme({ accent: "#5fa8d3" });
+
+// Change every connected client's theme (GM only). Each client persists it locally.
+await game.phaseClock.setThemeForAll({
+  accent: "#5fa8d3",
+  pointer: "#5fa8d3",
+  clockRim: "#0b0a08"
+});
+
+await game.phaseClock.broadcastTheme(mySystemTheme); // alias for setThemeForAll
+await game.phaseClock.resetTheme();                  // this client
+await game.phaseClock.resetThemeForAll();            // every client (GM only)
+```
+
+`setThemeForAll` saves the theme for the GM and emits it over the module socket. Each
+receiving client stores it as their own client theme, so a system can apply a shared
+look on ready without overwriting the world's calendar data.
 
 ### UI helpers
 

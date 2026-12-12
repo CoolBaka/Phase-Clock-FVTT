@@ -29,8 +29,18 @@
                     data-absolute-day="{{absoluteDay}}" data-tooltip="{{title}}"
                     aria-label="{{title}}" aria-pressed="{{selected}}">
               <span class="pc-day-number">{{day}}</span>
-              {{#if specialName}}<span class="pc-day-special"><i class="fa-solid fa-star"></i>{{specialName}}</span>{{/if}}
-              {{#if eventCount}}<span class="pc-day-events"><i class="fa-solid fa-circle"></i>{{eventCount}}</span>{{/if}}
+              {{#if hasMarkers}}
+                <span class="pc-day-markers">
+                  {{#if specialName}}
+                    <span class="pc-day-marker pc-day-marker-special" data-tooltip="{{specialTooltip}}"
+                          aria-label="{{specialTooltip}}"><i class="fa-solid fa-star"></i></span>
+                  {{/if}}
+                  {{#each events}}
+                    <span class="pc-day-marker pc-day-marker-event" data-tooltip="{{tooltip}}"
+                          aria-label="{{tooltip}}"><i class="fa-solid fa-calendar-day"></i></span>
+                  {{/each}}
+                </span>
+              {{/if}}
               {{#if current}}<span class="pc-day-current-marker"></span>{{/if}}
             </button>
           {{/if}}
@@ -39,7 +49,7 @@
 
       <footer class="pc-calendar-legend">
         <span><i class="fa-solid fa-circle pc-legend-current"></i> Current day</span>
-        <span><i class="fa-solid fa-circle pc-legend-event"></i> Events</span>
+        <span><i class="fa-solid fa-calendar-day pc-legend-event"></i> Events</span>
         <span><i class="fa-solid fa-star pc-legend-special"></i> Special day</span>
       </footer>
     </main>
@@ -156,7 +166,7 @@
                   {{#each panel.events}}
                     <article class="pc-event-card">
                       <header class="pc-event-card-header">
-                        <strong>{{description}}</strong>
+                        <strong>{{displayName}}</strong>
                         {{#if @root.isGM}}
                           <span class="pc-event-actions">
                             <button type="button" class="pc-mini-button" data-action="editEvent"
@@ -170,6 +180,9 @@
                           </span>
                         {{/if}}
                       </header>
+                      {{#if hasSeparateDescription}}
+                        <p class="pc-event-description">{{description}}</p>
+                      {{/if}}
                       <div class="pc-event-meta">
                         {{#if phaseNames.length}}
                           <span class="pc-event-phases">
@@ -202,6 +215,11 @@
                   <input type="hidden" data-event-start-year value="{{panel.eventStart.year}}">
                   <input type="hidden" data-event-start-month value="{{panel.eventStart.month}}">
                   <input type="hidden" data-event-start-day value="{{panel.eventStart.day}}">
+
+                  <label class="pc-field">
+                    <span>Name</span>
+                    <input type="text" data-event-name value="{{panel.eventName}}" placeholder="Festival of the Moon">
+                  </label>
 
                   <label class="pc-field">
                     <span>Description</span>

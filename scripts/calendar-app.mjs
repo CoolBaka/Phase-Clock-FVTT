@@ -5,6 +5,7 @@ import {
   dateFromParts,
   formatDateLong,
   formatRepeat,
+  getEventLabel,
   getEventPhaseNames,
   getEventsForDate,
   getPhaseLayout,
@@ -41,7 +42,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       resizable: false
     },
     position: {
-      width: 850,
+      width: 590,
       height: "auto",
       left: 160,
       top: 72
@@ -131,6 +132,16 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if ( special ) classes.push("special");
       if ( dayEvents.length ) classes.push("has-events");
 
+      const cellEvents = dayEvents.map(event => {
+        const label = getEventLabel(event);
+        const description = event.description?.trim() ?? "";
+        return {
+          id: event.id,
+          label,
+          tooltip: description && description !== label ? `${label} — ${description}` : label
+        };
+      });
+
       cells.push({
         blank: false,
         day: day + 1,
@@ -139,7 +150,9 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selected: absoluteDay === this.#selectedDay,
         current: absoluteDay === state.day,
         specialName: special?.name ?? "",
-        eventCount: dayEvents.length,
+        specialTooltip: special ? `Special day: ${special.name}` : "",
+        events: cellEvents,
+        hasMarkers: Boolean(special) || cellEvents.length > 0,
         title: [
           formatDateLong(calendar, absoluteDay),
           special ? `Special: ${special.name}` : "",
@@ -211,17 +224,27 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         repeatYearly: selectedSpecial ? selectedSpecial.repeatYearly !== false : true
       },
       specialPhases,
-      events: eventsForDay.map(event => ({
-        id: event.id,
-        description: event.description,
-        phaseNames: getEventPhaseNames(calendar, specialDays, event, selectedAbs),
-        alarm: event.alarm,
-        repeatLabel: formatRepeat(calendar, event),
-        isRecurring: (event.repeat?.type ?? "none") !== "none"
-      })),
+      events: eventsForDay.map(event => {
+        const displayName = getEventLabel(event);
+        return {
+          id: event.id,
+          name: event.name,
+          displayName,
+          description: event.description,
+          hasSeparateDescription: Boolean(
+            event.name?.trim() && event.description?.trim()
+            && event.name.trim() !== event.description.trim()
+          ),
+          phaseNames: getEventPhaseNames(calendar, specialDays, event, selectedAbs),
+          alarm: event.alarm,
+          repeatLabel: formatRepeat(calendar, event),
+          isRecurring: (event.repeat?.type ?? "none") !== "none"
+        };
+      }),
       eventOpen: Boolean(draft),
       eventEditing: Boolean(draft),
       eventId: draft?.id ?? "",
+      eventName: draft?.name ?? "",
       eventDescription: draft?.description ?? "",
       eventAlarm: draft?.alarm === true,
       eventRepeatable: repeatable,
@@ -250,7 +273,10 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   #applyWindowWidth() {
-    const target = this.#dayPanelOpen ? 1176 : 850;
+    const weekLength = phaseClockEngine.calendar.weekdays.length;
+    const gridWidth = (weekLength * 64) + (Math.max(0, weekLength - 1) * 5);
+    const baseWidth = gridWidth + 32 + 68 + 2 + 10;
+    const target = baseWidth + (this.#dayPanelOpen ? 322 : 0);
     if ( Math.abs(Number(this.position.width) - target) > 1 ) {
       this.setPosition({ width: target });
     }
@@ -427,9 +453,10 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const form = panel.querySelector("[data-event-form]");
     if ( !form || form.hasAttribute("hidden") ) return null;
 
+    const name = form.querySelector("[data-event-name]")?.value?.trim() ?? "";
     const description = form.querySelector("[data-event-description]")?.value?.trim() ?? "";
-    if ( !description ) {
-      ui.notifications.warn("Enter an event description before saving.");
+    if ( !name && !description ) {
+      ui.notifications.warn("Enter an event name or description before saving.");
       return false;
     }
     const phases = Array.from(form.querySelectorAll("[data-event-phase]:checked")).map(input => input.value);
@@ -444,7 +471,8 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     return {
       id: form.querySelector("[data-event-id]")?.value ?? "",
-      description,
+      name,
+      description: description || name,
       phases,
       alarm: form.querySelector("[data-event-alarm]")?.checked === true,
       repeat: { type: repeatType, interval: repeatInterval },
@@ -564,7 +592,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( !found ) return;
     const confirmed = await foundry.applications.api.DialogV2.confirm({
       window: { title: "Delete Event" },
-      content: `<p>Delete the event <strong>${escape(found.description)}</strong>?`
+      content: `<p>Delete the event <strong>${escape(getEventLabel(found))}</strong>?`
         + `${found.repeat?.type !== "none" ? " This removes the whole repeating series." : ""}</p>`,
       yes: { icon: "fa-solid fa-trash", label: "Delete" },
       no: { icon: "fa-solid fa-xmark", label: "Cancel" }

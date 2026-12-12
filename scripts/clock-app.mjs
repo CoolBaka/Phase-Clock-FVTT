@@ -2,8 +2,11 @@ import {
   buildTransition,
   buildWedges,
   clamp,
+  dateFromAbsolute,
   formatDateShort,
   formatDateLong,
+  getEventLabel,
+  getEventsForDate,
   getPhaseAtProgress,
   getPhaseCenterProgress,
   safeColor
@@ -138,6 +141,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
         tooltip: `${moon.name} — ${moon.phaseName} (${moon.illuminationPercent}%)`
       })),
       moonsHtml: this.#moonsHtml(snapshot.moons, snapshot.layout),
+      phaseEventsHtml: this.#phaseEventsHtml(snapshot.eventsToday, snapshot.layout),
       hasMoons: snapshot.moons.length > 0
     };
   }
@@ -161,10 +165,15 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const maxSize = Math.floor((arcLength * 0.82 - ((moons.length - 1) * gap)) / moons.length);
     const size = clamp(maxSize, 8, 17);
     const angleStep = ((size + gap) / radius) * (180 / Math.PI);
-    const centerAngle = 180 + (((last.start + last.end) / 2) * 180);
+    const halfWedge = (last.end - last.start) * 90;
+    const moonMargin = (angleStep / 2) + 2;
+    const centerAngle = 180 + (((last.start + last.end) / 2) * 180) + (halfWedge * 0.58);
 
     return moons.map((moon, index) => {
-      const angle = centerAngle + ((index - ((moons.length - 1) / 2)) * angleStep);
+      const rawAngle = centerAngle + ((index - ((moons.length - 1) / 2)) * angleStep);
+      const angle = clamp(rawAngle,
+        180 + (last.start * 180) + moonMargin,
+        180 + (last.end * 180) - moonMargin);
       const radians = angle * Math.PI / 180;
       const x = GEOMETRY.cx + (radius * Math.cos(radians));
       const y = GEOMETRY.cy + (radius * Math.sin(radians));
@@ -177,6 +186,60 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ${moonIconHtml(moon)}
       </div>`;
     }).join("");
+  }
+
+  #phaseEventsHtml(events, layout) {
+    if ( !events?.length || !layout?.entries?.length ) return "";
+    const radius = GEOMETRY.radius - 7.25;
+    const lastIndex = layout.entries.length - 1;
+    const hasMoon = phaseClockEngine.calendar.moons.length > 0;
+    const markers = [];
+
+    for ( const entry of layout.entries ) {
+      const phaseEvents = events.filter(event => event.phases?.includes(entry.phase.id));
+      if ( !phaseEvents.length ) continue;
+      const centerAngle = 180 + (((entry.start + entry.end) / 2) * 180);
+      const wedgeWidth = (entry.end - entry.start) * 180;
+      const edgeMargin = (9 / radius) * (180 / Math.PI);
+      const moonInPhase = hasMoon && entry.index === lastIndex;
+      const moonMargin = moonInPhase ? (11 / radius) * (180 / Math.PI) : 0;
+      const rangeStart = (-wedgeWidth / 2) + edgeMargin;
+      const rangeEnd = moonInPhase
+        ? (wedgeWidth * 0.58) - moonMargin
+        : (wedgeWidth / 2) - edgeMargin;
+      const rangeWidth = Math.max(0, rangeEnd - rangeStart);
+      const desiredStep = Math.min(14, Math.max(((14 + 3) / radius) * (180 / Math.PI), wedgeWidth / 3.4));
+      const step = phaseEvents.length > 1
+        ? Math.min(desiredStep, rangeWidth / (phaseEvents.length - 1))
+        : 0;
+      const groupCenter = (rangeStart + rangeEnd) / 2;
+
+      phaseEvents.forEach((event, index) => {
+        const offset = groupCenter + ((index - ((phaseEvents.length - 1) / 2)) * step);
+
+        const radians = (centerAngle + offset) * Math.PI / 180;
+        const x = GEOMETRY.cx + (radius * Math.cos(radians));
+        const y = GEOMETRY.cy + (radius * Math.sin(radians));
+        const left = (x / VIEWBOX.width) * 100;
+        const top = (y / VIEWBOX.height) * 100;
+        const label = getEventLabel(event);
+        const description = event.description?.trim() ?? "";
+        const descriptionHtml = escape(description).replaceAll("\n", "<br>");
+        const tooltipHtml = description && description !== label
+          ? `<strong>${escape(label)}</strong><br>${descriptionHtml}`
+          : `<strong>${escape(label)}</strong>`;
+        const ariaLabel = description && description !== label ? `${label}: ${description}` : label;
+
+        markers.push(`<div class="pc-phase-event" style="left:${left.toFixed(2)}%;top:${top.toFixed(2)}%"
+          data-event-id="${escape(event.id)}"
+          data-tooltip-html="${tooltipHtml}"
+          aria-label="${escape(ariaLabel)}">
+          <i class="fa-solid fa-calendar-day"></i>
+        </div>`);
+      });
+    }
+
+    return markers.join("");
   }
 
   _onRender(context, options) {
@@ -219,6 +282,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#dateElement = this.element.querySelector("[data-clock-date]");
     this.#phaseElement = this.element.querySelector("[data-clock-phase]");
     this.#moonsElement = this.element.querySelector("[data-moons]");
+    this.#phaseEventsElement = this.element.querySelector("[data-phase-events]");
   }
 
   #wedgesElement;
@@ -226,6 +290,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #dateElement;
   #phaseElement;
   #moonsElement;
+  #phaseEventsElement;
 
   /* ---------------------------------------------------------------------- */
   /*  Floating HUD placement and dragging                                   */
@@ -351,12 +416,23 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#setDate(snapshot.state.day);
     this.#setPhase(snapshot.phase);
     if ( this.#moonsElement ) this.#moonsElement.innerHTML = this.#moonsHtml(snapshot.moons, snapshot.layout);
+    if ( this.#phaseEventsElement ) {
+      this.#phaseEventsElement.innerHTML = this.#phaseEventsHtml(snapshot.eventsToday, snapshot.layout);
+    }
   }
 
   #renderDial(layout, activeIndex) {
     if ( !this.#wedgesElement ) return;
     this.#wedgesElement.innerHTML = this.#wedgesHtml(layout, activeIndex);
     this.#activePhaseIndex = activeIndex;
+  }
+
+  #renderPhaseEvents(day, layout) {
+    if ( !this.#phaseEventsElement ) return;
+    const calendar = phaseClockEngine.calendar;
+    const date = dateFromAbsolute(calendar, day);
+    const events = getEventsForDate(calendar, phaseClockEngine.events, date);
+    this.#phaseEventsElement.innerHTML = this.#phaseEventsHtml(events, layout);
   }
 
   #setActivePhase(index) {
@@ -452,6 +528,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#segmentIndex = segmentIndex;
       this.#renderDial(segment.layout, -1);
       this.#setDate(segment.dayIndex);
+      this.#renderPhaseEvents(segment.dayIndex, segment.layout);
     }
 
     const entry = getPhaseAtProgress(segment.layout, progress);

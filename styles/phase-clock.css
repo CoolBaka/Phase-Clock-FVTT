@@ -304,6 +304,39 @@ body.pc-hud-dragging {
   display: none;
 }
 
+.pc-clock-phase-events {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.pc-phase-event {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid color-mix(in srgb, var(--pc-accent) 56%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pc-panel) 78%, transparent);
+  color: var(--pc-accent);
+  font-size: 7px;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: help;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+.pc-phase-event:hover {
+  border-color: var(--pc-accent);
+  background: color-mix(in srgb, var(--pc-panel) 92%, transparent);
+  color: color-mix(in srgb, var(--pc-accent) 82%, white 18%);
+}
+
 .pc-moon {
   position: absolute;
   display: inline-flex;
@@ -468,11 +501,13 @@ body.pc-hud-dragging {
   min-width: 0;
   padding: 14px 16px 10px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .pc-weekdays {
   display: grid;
-  grid-template-columns: repeat(var(--pc-week-length), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--pc-week-length), 64px);
+  justify-content: start;
   gap: 5px;
   padding: 0 1px 6px;
 }
@@ -495,7 +530,8 @@ body.pc-hud-dragging {
 
 .pc-calendar-grid {
   display: grid;
-  grid-template-columns: repeat(var(--pc-week-length), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--pc-week-length), 64px);
+  justify-content: start;
   gap: 5px;
 }
 
@@ -504,11 +540,15 @@ body.pc-hud-dragging {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  min-width: 0;
-  min-height: 58px;
-  padding: 5px 6px 4px;
+  width: 64px;
+  height: 100px;
+  min-width: 64px;
+  min-height: 100px;
+  padding: 6px 6px 5px;
   border: 1px solid transparent;
   border-radius: 6px;
+  box-sizing: border-box;
+  justify-content: flex-start;
   background: var(--pc-row-bg);
   color: var(--pc-text);
   font-family: var(--pc-font-primary);
@@ -564,45 +604,45 @@ body.pc-hud-dragging {
   color: var(--pc-accent);
 }
 
-.pc-day-special {
+.pc-day-markers {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 3px;
-  max-width: 100%;
-  margin-top: 2px;
-  color: color-mix(in srgb, var(--pc-accent) 82%, var(--pc-text));
-  font-size: 8.5px;
-  line-height: 1.15;
-  white-space: nowrap;
+  width: 100%;
+  max-height: 45px;
+  margin-top: auto;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.pc-day-special i {
-  font-size: 6px;
-  flex: 0 0 auto;
-}
-
-.pc-day-events {
-  position: absolute;
-  right: 5px;
-  bottom: 4px;
+.pc-day-marker {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  color: var(--pc-accent);
-  font-size: 8px;
-  font-weight: 700;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 36%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pc-panel) 58%, transparent);
+  font-size: 7px;
+  line-height: 1;
 }
 
-.pc-day-events i {
-  font-size: 4px;
+.pc-day-marker-special {
+  border-color: color-mix(in srgb, var(--pc-accent) 52%, transparent);
+  background: color-mix(in srgb, var(--pc-accent) 15%, transparent);
+  color: var(--pc-accent);
+}
+
+.pc-day-marker-event {
+  color: color-mix(in srgb, var(--pc-text) 72%, var(--pc-accent));
 }
 
 .pc-day-current-marker {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 6px;
+  right: 6px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -635,6 +675,7 @@ body.pc-hud-dragging {
 
 .pc-legend-event {
   color: #e26f62;
+  font-size: 10px !important;
 }
 
 .pc-legend-special {
@@ -700,7 +741,7 @@ body.pc-hud-dragging {
 
 .pc-day-panel {
   display: flex;
-  flex: 0 0 326px;
+  flex: 0 0 322px;
   flex-direction: column;
   min-width: 0;
   max-height: calc(100vh - 180px);
@@ -1095,6 +1136,15 @@ body.pc-hud-dragging {
   font-weight: 600;
   line-height: 1.25;
   word-break: break-word;
+}
+
+.pc-event-description {
+  margin: 4px 0 0;
+  color: var(--pc-muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .pc-event-actions {

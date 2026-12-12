@@ -383,12 +383,14 @@ export class PhaseClockEngine {
     }
 
     const events = normalizeEvents(this.rawEvents, calendar);
+    const name = String(input.name ?? "").trim();
     const event = {
       id: input.id || makeId("event"),
       year: date.year,
       month: date.month,
       day: date.day,
-      description: String(input.description ?? input.name ?? "Calendar Event").trim() || "Calendar Event",
+      name,
+      description: String(input.description ?? "").trim() || name || "Calendar Event",
       phases: phaseIds,
       alarm: input.alarm === true,
       repeat,
@@ -484,8 +486,21 @@ export class PhaseClockEngine {
         this.#rpcPending.delete(message.requestId);
         if ( message.ok ) pending.resolve(message.result);
         else pending.reject(new Error(message.error || "Phase Clock request failed."));
+        return;
+      }
+
+      if ( message.type === "theme" && message.theme ) {
+        const sender = game.users.get(message.senderId);
+        if ( !sender?.isGM ) return;
+        this.#receiveTheme(message.theme).catch(err => console.error(`${MODULE_ID} | Theme update failed`, err));
       }
     });
+  }
+
+  async #receiveTheme(rawTheme) {
+    const normalized = normalizeTheme(rawTheme);
+    await game.settings.set(MODULE_ID, SETTINGS.THEME, normalized);
+    applyTheme(normalized);
   }
 
   async #handleRpcRequest(message) {
@@ -578,11 +593,38 @@ export class PhaseClockEngine {
     return normalized;
   }
 
-  async resetTheme() {
+  getTheme() {
+    return clone(this.theme);
+  }
+
+  /**
+   * Save a theme for this client and broadcast it to every connected client.
+   * The receiving clients persist it as their own theme setting, so the shared
+   * look survives a reload until someone changes it again.
+   */
+  async setThemeForAll(theme) {
+    if ( !game.user.isGM ) {
+      throw new Error("Phase Clock | Only a GM can change the theme for all players.");
+    }
+    const normalized = await this.saveTheme(theme);
+    game.socket.emit(SOCKET_CHANNEL, {
+      type: "theme",
+      theme: normalized,
+      senderId: game.user.id
+    });
+    return normalized;
+  }
+
+  async resetTheme({ broadcast=false } = {}) {
     const theme = defaultTheme();
+    if ( broadcast ) return this.setThemeForAll(theme);
     await game.settings.set(MODULE_ID, SETTINGS.THEME, theme);
     applyTheme(theme);
     return theme;
+  }
+
+  async resetThemeForAll() {
+    return this.setThemeForAll(defaultTheme());
   }
 
   async resetCalendarDefaults() {

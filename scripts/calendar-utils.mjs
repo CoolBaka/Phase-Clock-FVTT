@@ -191,6 +191,7 @@ export function normalizeEvents(raw, calendar) {
       year: asInteger(event.year, calendar.startYear),
       month: clamp(asInteger(event.month, 0), 0, Math.max(0, calendar.months.length - 1)),
       day: Math.max(0, asInteger(event.day, 0)),
+      name: String(event.name ?? "").trim(),
       description: String(event.description ?? "").trim(),
       phases: Array.isArray(event.phases) ? event.phases.map(String) : [],
       alarm: event.alarm === true,
@@ -199,6 +200,12 @@ export function normalizeEvents(raw, calendar) {
       createdAt: asInteger(event.createdAt, 0)
     };
   });
+}
+
+export function getEventLabel(event) {
+  const name = String(event?.name ?? "").trim();
+  if ( name ) return name;
+  return String(event?.description ?? "").trim() || "Calendar Event";
 }
 
 export function normalizeTheme(raw) {

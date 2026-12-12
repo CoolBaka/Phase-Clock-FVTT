@@ -64,8 +64,9 @@ const copy = value => JSON.parse(JSON.stringify(value));
 export const DEFAULT_CALENDAR = Object.freeze({
   id: "common-calendar",
   name: "The Common Calendar",
-  startYear: 2026,
-  weekdayOffset: 4, // January 1st, 2026 is a Thursday in a Sunday-first week.
+  startYear: 0,
+  // With fixed 365-day years, weekdayOffset 1 makes January 1st, 2000 (absolute day 730000) a Saturday.
+  weekdayOffset: 1,
   weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   months: [
     { name: "January", abbr: "Jan", days: 31 },
@@ -144,8 +145,11 @@ export const DEFAULT_SPECIAL_DAYS = Object.freeze([
   }
 ]);
 
+const DEFAULT_YEAR_LENGTH = DEFAULT_CALENDAR.months.reduce((total, month) => total + month.days, 0);
+
 export const DEFAULT_STATE = Object.freeze({
-  day: 0,
+  // 2000 complete calendar years after the epoch: January 1st, 2000.
+  day: DEFAULT_YEAR_LENGTH * 2000,
   phase: 0
 });
 
@@ -170,6 +174,7 @@ export const DEFAULT_THEME = Object.freeze({
 });
 
 export const DEFAULT_EVENT = Object.freeze({
+  name: "",
   description: "",
   phases: [],
   alarm: false,

@@ -13,8 +13,6 @@ import { CalendarApp } from "./calendar-app.mjs";
 import { PhaseClockSettingsApp } from "./settings-app.mjs";
 import { PhaseClockThemeApp } from "./theme-app.mjs";
 
-const VERSION = "0.1.0";
-
 /* -------------------------------------------------------------------------- */
 /*  Settings                                                                  */
 /* -------------------------------------------------------------------------- */
@@ -148,7 +146,7 @@ Hooks.once("ready", async () => {
     await phaseClockEngine.init();
 
     const api = {
-      version: VERSION,
+      version: game.modules.get(MODULE_ID)?.version ?? "0.1.1",
       advanceTime: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
       reduceTime: (phases=1, options={}) => phaseClockEngine.reduce(phases, options),
       advancePhases: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
@@ -167,6 +165,13 @@ Hooks.once("ready", async () => {
       getCalendar: () => phaseClockEngine.getCalendar(),
       getSpecialDays: () => phaseClockEngine.getSpecialDays(),
       getEvents: () => phaseClockEngine.getEvents(),
+      getTheme: () => phaseClockEngine.getTheme(),
+      setTheme: (theme) => phaseClockEngine.saveTheme(theme),
+      setThemeForAll: (theme) => phaseClockEngine.setThemeForAll(theme),
+      applyTheme: (theme) => phaseClockEngine.saveTheme(theme),
+      broadcastTheme: (theme) => phaseClockEngine.setThemeForAll(theme),
+      resetTheme: (options={}) => phaseClockEngine.resetTheme(options),
+      resetThemeForAll: () => phaseClockEngine.resetThemeForAll(),
       openClock: () => PhaseClockApp.open(),
       closeClock: () => PhaseClockApp.close(),
       toggleClock: () => PhaseClockApp.toggle(),

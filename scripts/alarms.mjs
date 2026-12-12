@@ -8,13 +8,15 @@ const escapeHTML = value => String(value ?? "")
   .replaceAll("'", "&#39;");
 
 function chatContent(calendar, event, date, phaseName) {
+  const name = String(event.name ?? "").trim();
+  const label = name ? `${escapeHTML(name)} · ` : "";
   const description = escapeHTML(event.description || "(No description)")
     .replace(/\n/g, "<br>");
   const phaseLabel = event.phases?.length ? ` · ${escapeHTML(phaseName)}` : "";
   return `<div class="phase-clock-chat-card">
     <header class="phase-clock-chat-header">
       <i class="fa-solid fa-bell"></i>
-      <strong>${escapeHTML(formatDateLong(calendar, date.absoluteDay))}${phaseLabel}</strong>
+      <strong>${label}${escapeHTML(formatDateLong(calendar, date.absoluteDay))}${phaseLabel}</strong>
     </header>
     <p class="phase-clock-chat-description">${description}</p>
   </div>`;

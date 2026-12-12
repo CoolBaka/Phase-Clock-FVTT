@@ -5,6 +5,7 @@ import {
   dateFromParts,
   absoluteFromParts,
   formatDateShort,
+  formatDateLong,
   getPhaseLayout,
   stepState,
   normalizeSpecialDays,
@@ -17,19 +18,21 @@ import {
   moonLitPath,
   resolveMoonPhaseTarget,
   buildWedges,
+  getEventLabel,
   normalizeTheme
 } from "../scripts/calendar-utils.mjs";
-import { DEFAULT_CALENDAR, DEFAULT_SPECIAL_DAYS, DEFAULT_THEME, PHASE_PALETTE } from "../scripts/constants.mjs";
+import { DEFAULT_CALENDAR, DEFAULT_SPECIAL_DAYS, DEFAULT_STATE, DEFAULT_THEME, PHASE_PALETTE } from "../scripts/constants.mjs";
 
 const calendar = normalizeCalendar(DEFAULT_CALENDAR);
 const specials = normalizeSpecialDays(DEFAULT_SPECIAL_DAYS, calendar);
 
-test("default calendar starts on January 1, 2026, a Thursday", () => {
-  const date = dateFromAbsolute(calendar, 0);
-  assert.equal(date.year, 2026);
-  assert.equal(date.monthName, "January");
-  assert.equal(date.day, 0);
-  assert.equal(date.weekdayName, "Thursday");
+test("default calendar starts at year 0 and current time is January 1, 2000", () => {
+  const start = dateFromAbsolute(calendar, 0);
+  assert.equal(start.year, 0);
+  assert.equal(start.monthName, "January");
+  assert.equal(start.weekdayName, "Monday");
+  assert.equal(DEFAULT_STATE.day, 730000);
+  assert.equal(formatDateLong(calendar, DEFAULT_STATE.day), "Saturday, January 1st, 2000");
 });
 
 test("date conversion preserves custom dates", () => {
@@ -58,6 +61,7 @@ test("default holidays are special days", () => {
 test("custom month abbreviations are normalized and used in short dates", () => {
   const custom = normalizeCalendar({
     ...DEFAULT_CALENDAR,
+    weekdayOffset: 4,
     months: [
       { name: "Firstmonth", abbr: "Fir", days: 10 },
       { name: "Secondmonth", days: 10 }
@@ -107,10 +111,14 @@ test("event recurrence handles fixed, weekly, monthly, and yearly events", () =>
     year: 2026,
     month: 6,
     day: 3,
+    name: "Annual Festival",
     description: "Annual",
     repeat: { type: "yearly", interval: 1 },
     phases: ["morning"]
   }], calendar)[0];
+  assert.equal(annual.name, "Annual Festival");
+  assert.equal(getEventLabel(annual), "Annual Festival");
+  assert.equal(getEventLabel({ description: "Legacy event" }), "Legacy event");
   assert.equal(eventOccursOn(calendar, annual, dateFromAbsolute(calendar,
     absoluteFromParts(calendar, 2027, 6, 3))), true);
   assert.equal(eventOccursOn(calendar, annual, dateFromAbsolute(calendar,
