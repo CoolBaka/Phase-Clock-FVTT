@@ -485,6 +485,50 @@ test("year phase counts handle weekly schedules and one-off special days", () =>
   assert.deepEqual(stepState(custom, oneOff, target, -50000), start);
 });
 
+test("leap-only special days are ignored in non-leap year phase counts", () => {
+  const leapSpecials = normalizeSpecialDays([{
+    id: "leap-only",
+    name: "Leap Only",
+    month: 1,
+    day: 28,
+    repeatYearly: true,
+    phases: [
+      { id: "leap-a", name: "Leap A", length: 1 },
+      { id: "leap-b", name: "Leap B", length: 1 }
+    ]
+  }], calendar);
+
+  const countDays = year => {
+    const first = getDaysBeforeYear(calendar, year);
+    let total = 0;
+    for ( let day = 0; day < getYearLength(calendar, year); day++ ) {
+      total += getPhaseLayout(calendar, leapSpecials, first + day).phases.length;
+    }
+    return total;
+  };
+
+  assert.equal(getYearPhaseCount(calendar, leapSpecials, 2001), 1825);
+  assert.equal(getYearPhaseCount(calendar, leapSpecials, 2001), countDays(2001));
+  assert.equal(getYearPhaseCount(calendar, leapSpecials, 2000), countDays(2000));
+  assert.equal(getYearPhaseCount(calendar, leapSpecials, 2004), countDays(2004));
+
+  // The fast whole-year path must match stepping every phase, including the
+  // leap-day special in 2000 and 2004 but not the false occurrences in between.
+  const start = { day: absoluteFromParts(calendar, 2000, 0, 0), phase: 0 };
+  const target = stepState(calendar, leapSpecials, start, 9999);
+  let naive = { ...start };
+  for ( let step = 0; step < 9999; step++ ) {
+    const layout = getPhaseLayout(calendar, leapSpecials, naive.day);
+    naive.phase++;
+    if ( naive.phase >= layout.phases.length ) {
+      naive.day++;
+      naive.phase = 0;
+    }
+  }
+  assert.deepEqual(target, naive);
+  assert.deepEqual(stepState(calendar, leapSpecials, target, -9999), start);
+});
+
 test("very large Phase steps skip whole years instead of looping per phase", () => {
   const start = { day: DEFAULT_STATE.day, phase: 0 };
   const delta = 100000000;

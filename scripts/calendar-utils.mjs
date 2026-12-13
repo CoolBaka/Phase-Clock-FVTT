@@ -428,6 +428,10 @@ export function getYearPhaseCount(calendar, specialDays, year=calendar.startYear
   const seen = new Set();
   for ( const special of specialDays ) {
     if ( special.repeatYearly === false && special.year !== year ) continue;
+    // A special day on a leap-only date must not be clamped onto the last day
+    // of the month in a non-leap year. getPhaseLayout() only matches days that
+    // actually exist, so skip the occurrence here as well.
+    if ( special.day >= getMonthDays(calendar, special.month, year) ) continue;
     const date = dateFromParts(calendar, year, special.month, special.day);
     if ( date.year !== year || seen.has(date.absoluteDay) ) continue;
     seen.add(date.absoluteDay);
