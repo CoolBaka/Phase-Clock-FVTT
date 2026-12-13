@@ -1,4 +1,5 @@
 import {
+  asInteger,
   dateFromAbsolute,
   eventOccursOn,
   formatDateLong,
@@ -8,6 +9,8 @@ import {
 } from "./calendar-utils.mjs";
 
 const MAX_ALARM_SCAN_DAYS = 366;
+const DEFAULT_ALARM_ATTEMPTS = 3;
+const DEFAULT_ALARM_RETRY_DELAY_MS = 250;
 
 const escapeHTML = value => String(value ?? "")
   .replaceAll("&", "&amp;")
@@ -15,6 +18,8 @@ const escapeHTML = value => String(value ?? "")
   .replaceAll(">", "&gt;")
   .replaceAll('"', "&quot;")
   .replaceAll("'", "&#39;");
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function chatContent(calendar, event, date, phaseName) {
   const i18n = globalThis.game?.i18n;
@@ -33,6 +38,58 @@ function chatContent(calendar, event, date, phaseName) {
   </div>`;
 }
 
+function alarmAlreadyPosted(item) {
+  const messages = globalThis.game?.messages;
+  const list = Array.isArray(messages) ? messages : messages?.contents;
+  if ( !Array.isArray(list) ) return false;
+  return list.some(message => {
+    const flags = message?.flags?.["phase-clock"];
+    if ( !flags
+      || flags.eventId !== item.event.id
+      || flags.absoluteDay !== item.date.absoluteDay ) return false;
+    return flags.phaseId ? flags.phaseId === item.phase.id : true;
+  });
+}
+
+/**
+ * Merge delivered alarm markers into the latest event list by stable event id.
+ * Event descriptions, phases, repetition, and deletions made while a chat card
+ * was being sent are kept exactly as they are in `events`.
+ *
+ * @param {object[]} events Latest normalized events.
+ * @param {object[]} firedItems Delivered alarm items from processAlarms().
+ * @returns {{events: object[], changed: boolean}}
+ */
+export function mergeFiredMarkers(events, firedItems) {
+  const keysByEvent = new Map();
+  for ( const item of firedItems ?? [] ) {
+    const eventId = item?.event?.id;
+    const key = item?.key;
+    if ( !eventId || !key ) continue;
+    if ( !keysByEvent.has(eventId) ) keysByEvent.set(eventId, new Set());
+    keysByEvent.get(eventId).add(key);
+  }
+
+  let changed = false;
+  const merged = events.map(event => {
+    const keys = keysByEvent.get(event.id);
+    if ( !keys?.size ) return event;
+    const fired = [...event.fired];
+    const seen = new Set(fired);
+    let eventChanged = false;
+    for ( const key of keys ) {
+      if ( seen.has(key) ) continue;
+      seen.add(key);
+      fired.push(key);
+      eventChanged = true;
+    }
+    if ( !eventChanged ) return event;
+    changed = true;
+    return { ...event, fired: fired.slice(-100) };
+  });
+  return { events: merged, changed };
+}
+
 /**
  * Deliver every alarm whose phase was reached or skipped while time moved
  * forward. This is intentionally only run on a GM client so that multiple
@@ -41,12 +98,14 @@ function chatContent(calendar, event, date, phaseName) {
  * @param {object} options
  * @param {object} options.calendar
  * @param {object[]} options.specialDays
- * @param {object[]} options.events Events are a mutable clone owned by the caller.
+ * @param {object[]} options.events Events are read-only here.
  * @param {{day:number,phase:number}} options.previous
  * @param {{day:number,phase:number}} options.current
- * @param {(events:object[]) => Promise<void>} options.saveEvents
+ * @param {(fired:object[]) => Promise<void>} [options.markFired] Persists delivered markers.
  * @param {boolean} [options.dryRun]
- * @returns {Promise<object[]>}
+ * @param {number} [options.attempts] Delivery attempts per alarm.
+ * @param {number} [options.retryDelayMs] Base delay between attempts.
+ * @returns {Promise<{due:object[], fired:object[], failed:object[], markerError?:Error}>}
  */
 export async function processAlarms({
   calendar,
@@ -54,17 +113,23 @@ export async function processAlarms({
   events,
   previous,
   current,
-  saveEvents,
-  dryRun=false
+  markFired=null,
+  dryRun=false,
+  attempts=DEFAULT_ALARM_ATTEMPTS,
+  retryDelayMs=DEFAULT_ALARM_RETRY_DELAY_MS
 }) {
-  if ( !globalThis.game?.user?.isGM ) return [];
+  if ( !globalThis.game?.user?.isGM ) {
+    return { due: [], fired: [], failed: [] };
+  }
 
   const to = normalizeState(calendar, specialDays, current);
   const from = (previous && typeof previous === "object")
     ? normalizeState(calendar, specialDays, previous)
     : { day: to.day, phase: to.phase - 1 };
 
-  if ( to.day < from.day || (to.day === from.day && to.phase <= from.phase) ) return [];
+  if ( to.day < from.day || (to.day === from.day && to.phase <= from.phase) ) {
+    return { due: [], fired: [], failed: [] };
+  }
 
   // A huge jump should not scan thousands of years of missed alarms. Only the
   // current day is checked in that case; ordinary day-to-day movement can scan
@@ -93,34 +158,63 @@ export async function processAlarms({
     }
   }
 
-  if ( dryRun || !due.length ) return due;
+  if ( dryRun || !due.length ) return { due, fired: [], failed: [] };
 
-  // Mark each occurrence only after its chat card was actually created. The
-  // markers are saved once at the end so a failed card does not consume the
-  // alarm, while a successful card is never intentionally re-posted.
-  const sent = [];
-  try {
-    for ( const item of due ) {
-      await globalThis.ChatMessage.create({
-        content: chatContent(calendar, item.event, item.date, item.phase.name),
-        speaker: { alias: globalThis.game?.i18n?.localize("PHASECLOCK.Common.AlarmSpeaker") ?? "Phase Clock" },
-        flags: {
-          "phase-clock": {
-            eventId: item.event.id,
-            absoluteDay: item.date.absoluteDay,
-            phaseId: item.phase.id
+  const maxAttempts = Math.max(1, Math.min(10,
+    asInteger(attempts, DEFAULT_ALARM_ATTEMPTS)));
+  const retryDelay = Math.max(0, Number(retryDelayMs) || 0);
+  const fired = [];
+  const failed = [];
+  let pending = [];
+
+  // Deliver every alarm once before retrying any failures, so one bad card
+  // cannot delay the rest of the batch.
+  for ( const item of due ) {
+    if ( alarmAlreadyPosted(item) ) fired.push(item);
+    else pending.push({ item, error: null });
+  }
+
+  for ( let attempt = 1; attempt <= maxAttempts && pending.length; attempt++ ) {
+    const retry = [];
+    for ( const entry of pending ) {
+      try {
+        await globalThis.ChatMessage.create({
+          content: chatContent(calendar, entry.item.event, entry.item.date, entry.item.phase.name),
+          speaker: { alias: globalThis.game?.i18n?.localize("PHASECLOCK.Common.AlarmSpeaker") ?? "Phase Clock" },
+          flags: {
+            "phase-clock": {
+              eventId: entry.item.event.id,
+              absoluteDay: entry.item.date.absoluteDay,
+              phaseId: entry.item.phase.id
+            }
           }
+        });
+        fired.push(entry.item);
+      }
+      catch ( error ) {
+        entry.error = error;
+        if ( attempt < maxAttempts ) retry.push(entry);
+        else {
+          failed.push({ ...entry.item, error });
+          console.error(`Phase Clock | Failed to deliver alarm for event "${entry.item.event.id}" on day ${entry.item.date.absoluteDay}`,
+            error);
         }
-      });
-      item.event.fired ??= [];
-      item.event.fired.push(item.key);
-      item.event.fired = item.event.fired.slice(-100);
-      sent.push(item);
+      }
+    }
+    pending = retry;
+    if ( pending.length && retryDelay > 0 ) await sleep(retryDelay * attempt);
+  }
+
+  let markerError = null;
+  if ( fired.length && markFired ) {
+    try {
+      await markFired(fired);
+    }
+    catch ( error ) {
+      markerError = error;
+      console.error("Phase Clock | Failed to save alarm markers", error);
     }
   }
-  finally {
-    if ( sent.length ) await saveEvents(events);
-  }
 
-  return due;
+  return { due, fired, failed, markerError };
 }

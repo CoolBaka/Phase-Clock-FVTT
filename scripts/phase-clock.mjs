@@ -170,7 +170,7 @@ Hooks.once("ready", async () => {
     await phaseClockEngine.init();
 
     const api = {
-      version: game.modules.get(MODULE_ID)?.version ?? "0.3.1",
+      version: game.modules.get(MODULE_ID)?.version ?? "0.3.2",
       advanceTime: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
       reduceTime: (phases=1, options={}) => phaseClockEngine.reduce(phases, options),
       advancePhases: (phases=1, options={}) => phaseClockEngine.advance(phases, options),

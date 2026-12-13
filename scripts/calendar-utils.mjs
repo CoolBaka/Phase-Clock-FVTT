@@ -400,6 +400,42 @@ export function getYearLength(calendar, year=calendar.startYear) {
   return getBaseYearLength(calendar) + (isLeapYear(calendar, year) ? calendar.leapYear.days : 0);
 }
 
+/**
+ * Total number of phases in a whole year. Weekly phase schedules repeat every
+ * week, so only the first and last partial weeks need to be counted one day at
+ * a time. Special days are sparse overrides and are applied by date.
+ */
+export function getYearPhaseCount(calendar, specialDays, year=calendar.startYear) {
+  const weekLength = calendar.weekdays.length;
+  const weekdayCounts = calendar.weekdays.map((_, index) => {
+    const phases = calendar.weekdayPhases?.[index];
+    return (Array.isArray(phases) && phases.length) ? phases.length : calendar.phases.length;
+  });
+  const yearLength = getYearLength(calendar, year);
+  const firstWeekday = getWeekday(calendar, getDaysBeforeYear(calendar, year));
+  const weekTotal = weekdayCounts.reduce((sum, count) => sum + count, 0);
+  const fullWeeks = Math.floor(yearLength / weekLength);
+  const remainingDays = yearLength % weekLength;
+  let total = fullWeeks * weekTotal;
+  for ( let index = 0; index < remainingDays; index++ ) {
+    total += weekdayCounts[(firstWeekday + index) % weekLength];
+  }
+
+  if ( !Array.isArray(specialDays) || !specialDays.length ) return total;
+
+  // Match getSpecialDayForDate(): the first configured special day that
+  // occurs on a date wins, so overlapping entries are only counted once.
+  const seen = new Set();
+  for ( const special of specialDays ) {
+    if ( special.repeatYearly === false && special.year !== year ) continue;
+    const date = dateFromParts(calendar, year, special.month, special.day);
+    if ( date.year !== year || seen.has(date.absoluteDay) ) continue;
+    seen.add(date.absoluteDay);
+    total += special.phases.length - weekdayCounts[date.weekdayIndex];
+  }
+  return total;
+}
+
 export function getMonthStartDay(calendar, monthIndex, year=calendar.startYear) {
   let total = 0;
   for ( let i = 0; i < monthIndex; i++ ) total += getMonthDays(calendar, i, year);
@@ -577,28 +613,66 @@ export function normalizeState(calendar, specialDays, rawState) {
 export function stepState(calendar, specialDays, rawState, delta) {
   // Phase length only changes the width of a clock wedge. Stepping always
   // moves exactly one phase index, so API advance/reduce is unaffected by it.
-  let state = normalizeState(calendar, specialDays, rawState);
-  let remaining = Math.abs(asInteger(delta, 0));
-  const direction = Math.sign(asInteger(delta, 0));
-  while ( remaining-- > 0 ) {
-    const layout = getPhaseLayout(calendar, specialDays, state.day);
-    if ( direction > 0 ) {
-      state.phase++;
-      if ( state.phase >= layout.phases.length ) {
-        state.day++;
-        state.phase = 0;
+  const state = normalizeState(calendar, specialDays, rawState);
+  let remaining = asInteger(delta, 0);
+  if ( !remaining ) return state;
+
+  let { day, phase } = state;
+
+  if ( remaining > 0 ) {
+    const layout = getPhaseLayout(calendar, specialDays, day);
+    const leftInDay = layout.phases.length - 1 - phase;
+    if ( remaining <= leftInDay ) return { day, phase: phase + remaining };
+    remaining -= leftInDay + 1;
+    day++;
+
+    while ( remaining > 0 ) {
+      const date = dateFromAbsolute(calendar, day);
+      if ( date.month === 0 && date.day === 0 ) {
+        const yearTotal = getYearPhaseCount(calendar, specialDays, date.year);
+        if ( remaining >= yearTotal ) {
+          remaining -= yearTotal;
+          day = getDaysBeforeYear(calendar, date.year + 1);
+          continue;
+        }
       }
+
+      const dayLayout = getPhaseLayout(calendar, specialDays, day);
+      if ( remaining < dayLayout.phases.length ) return { day, phase: remaining };
+      remaining -= dayLayout.phases.length;
+      day++;
     }
-    else {
-      state.phase--;
-      if ( state.phase < 0 ) {
-        state.day--;
-        const prevLayout = getPhaseLayout(calendar, specialDays, state.day);
-        state.phase = prevLayout.phases.length - 1;
-      }
-    }
+    return { day, phase: 0 };
   }
-  return state;
+
+  remaining = -remaining;
+  if ( remaining <= phase ) return { day, phase: phase - remaining };
+  remaining -= phase + 1;
+  day--;
+
+  while ( true ) {
+    const date = dateFromAbsolute(calendar, day);
+    const isLastDayOfYear = date.month === calendar.months.length - 1
+      && date.day === date.monthDays - 1;
+
+    // Jump over complete years instead of visiting every day. This keeps very
+    // large rewinds bounded even when a year has only a few phases.
+    if ( isLastDayOfYear ) {
+      const yearTotal = getYearPhaseCount(calendar, specialDays, date.year);
+      if ( remaining >= yearTotal ) {
+        remaining -= yearTotal;
+        day = getDaysBeforeYear(calendar, date.year) - 1;
+        continue;
+      }
+    }
+
+    const dayLayout = getPhaseLayout(calendar, specialDays, day);
+    if ( remaining < dayLayout.phases.length ) {
+      return { day, phase: dayLayout.phases.length - 1 - remaining };
+    }
+    remaining -= dayLayout.phases.length;
+    day--;
+  }
 }
 
 export function advanceToNextDay(calendar, specialDays, rawState) {
@@ -608,20 +682,27 @@ export function advanceToNextDay(calendar, specialDays, rawState) {
 
 /**
  * Resolve a click on a clock wedge. A phase that has already passed today is
- * requested on the next day. If the next day's schedule has fewer phases, the
- * click falls back to its first phase and reports `missing`.
+ * requested on the next day. The target day is matched by phase id, not by
+ * wedge position, because neighboring schedules can have different lists. If
+ * the phase does not exist on the target day, the click falls back to its
+ * first phase and reports `missing`.
  */
 export function resolveClockPhaseClick(calendar, specialDays, rawState, clickedIndex) {
   const state = normalizeState(calendar, specialDays, rawState);
   const index = asInteger(clickedIndex, -1);
   if ( index < 0 || index === state.phase ) return null;
 
+  const layout = getPhaseLayout(calendar, specialDays, state.day);
+  const clicked = layout.entries[index]?.phase;
+  if ( !clicked ) return null;
+
   const targetDay = index < state.phase ? state.day + 1 : state.day;
   const targetLayout = getPhaseLayout(calendar, specialDays, targetDay);
-  if ( targetDay !== state.day && index >= targetLayout.phases.length ) {
+  const targetIndex = targetLayout.phases.findIndex(phase => phase.id === clicked.id);
+  if ( targetIndex < 0 ) {
     return { day: targetDay, phase: 0, missing: true };
   }
-  return { day: targetDay, phase: index, missing: false };
+  return { day: targetDay, phase: targetIndex, missing: false };
 }
 
 export function getPhaseAtProgress(layout, progress) {

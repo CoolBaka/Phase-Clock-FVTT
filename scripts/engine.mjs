@@ -34,7 +34,7 @@ import {
   resolveMoonPhaseTarget,
   stepState
 } from "./calendar-utils.mjs";
-import { processAlarms } from "./alarms.mjs";
+import { mergeFiredMarkers, processAlarms } from "./alarms.mjs";
 import { applyTheme } from "./theme.mjs";
 import { getThemePreset, resolveThemePreset } from "./theme-presets.mjs";
 
@@ -56,6 +56,7 @@ export class PhaseClockEngine {
   #lastReason = "external";
   #lastResolvedThemeKey = null;
   #alarmQueue = Promise.resolve();
+  #eventQueue = Promise.resolve();
 
   /*
    * Normalized world data is immutable until the matching setting changes.
@@ -200,6 +201,26 @@ export class PhaseClockEngine {
   get timePermission() {
     const value = game.settings.get(MODULE_ID, SETTINGS.TIME_PERMISSION);
     return TIME_PERMISSIONS.includes(value) ? value : "all";
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /*  Event mutation queue                                                  */
+  /* ---------------------------------------------------------------------- */
+
+  #readLatestEvents() {
+    return normalizeEvents(game.settings.get(MODULE_ID, SETTINGS.EVENTS), this.calendar);
+  }
+
+  /**
+   * Serialize every event write so alarm markers, new events, edits, and
+   * deletions cannot overwrite each other. The queue keeps running after a
+   * failed operation so one rejected write does not block later ones.
+   */
+  #queueEventWrite(operation) {
+    const run = () => operation();
+    const queued = this.#eventQueue.then(run, run);
+    this.#eventQueue = queued.then(() => undefined, () => undefined);
+    return queued;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -535,16 +556,25 @@ export class PhaseClockEngine {
     });
   }
 
+  #phaseStepTarget(phases, direction=1) {
+    const count = asInteger(phases, 1) * direction;
+    if ( !count ) return null;
+    return {
+      next: stepState(this.calendar, this.specialDays, this.state, count),
+      reason: count > 0 ? "advance" : "reduce"
+    };
+  }
+
   async advance(phases=1, options={}) {
-    const count = Math.max(1, asInteger(phases, 1));
-    const next = stepState(this.calendar, this.specialDays, this.state, count);
-    return this.#commitTime(next, "advance", options);
+    const target = this.#phaseStepTarget(phases, 1);
+    if ( !target ) return { ...this.state };
+    return this.#commitTime(target.next, target.reason, options);
   }
 
   async reduce(phases=1, options={}) {
-    const count = Math.max(1, asInteger(phases, 1));
-    const next = stepState(this.calendar, this.specialDays, this.state, -count);
-    return this.#commitTime(next, "reduce", options);
+    const target = this.#phaseStepTarget(phases, -1);
+    if ( !target ) return { ...this.state };
+    return this.#commitTime(target.next, target.reason, options);
   }
 
   async nextDay(options={}) {
@@ -571,7 +601,7 @@ export class PhaseClockEngine {
 
   async addEvent(input={}, options={}) {
     if ( !game.user.isGM ) return this.#rpc("addEvent", input, options);
-    return this.#performAddEvent(input);
+    return this.#queueEventWrite(() => this.#performAddEvent(input));
   }
 
   /* ---------------------------------------------------------------------- */
@@ -641,7 +671,7 @@ export class PhaseClockEngine {
       repeat.interval = Math.max(1, asInteger(input.repeatEvery, 1));
     }
 
-    const events = clone(this.events);
+    const events = this.#readLatestEvents();
     const name = String(input.name ?? "").trim();
     const event = {
       id: input.id || makeId("event"),
@@ -718,22 +748,32 @@ export class PhaseClockEngine {
   }
 
   async #checkAlarms(previous, current) {
-    const calendar = this.calendar;
-    const specialDays = this.specialDays;
-    const events = clone(this.events);
+    const events = this.events;
     if ( !events.some(event => event.alarm) ) return;
-    const fired = await processAlarms({
-      calendar,
-      specialDays,
+    const result = await processAlarms({
+      calendar: this.calendar,
+      specialDays: this.specialDays,
       events,
       previous,
       current,
-      saveEvents: async updated => {
-        await game.settings.set(MODULE_ID, SETTINGS.EVENTS, updated);
-        this.#invalidateEvents();
-      }
+      markFired: fired => this.#markAlarmsFired(fired)
     });
-    if ( fired.length ) Hooks.callAll("phaseClockAlarmsFired", fired);
+    if ( result.fired.length ) Hooks.callAll("phaseClockAlarmsFired", result.fired);
+  }
+
+  /**
+   * Save delivered alarm keys without replacing the event list. The latest
+   * world data is read again inside the event queue, so edits or deletions
+   * made while chat cards were being posted are preserved.
+   */
+  async #markAlarmsFired(firedItems) {
+    return this.#queueEventWrite(async () => {
+      const latest = this.#readLatestEvents();
+      const { events, changed } = mergeFiredMarkers(latest, firedItems);
+      if ( changed ) await game.settings.set(MODULE_ID, SETTINGS.EVENTS, events);
+      this.#invalidateEvents();
+      return changed;
+    });
   }
 
   /* ---------------------------------------------------------------------- */
@@ -792,15 +832,21 @@ export class PhaseClockEngine {
       response = { type: "rpc-result", requestId: message.requestId, targetUserId: message.requesterId, ok: true, result: null };
       switch ( message.action ) {
         case "advance": {
-          const next = stepState(this.calendar, this.specialDays, this.state,
-            Math.max(1, asInteger(message.payload?.phases, 1)));
-          response.result = await this.#handleRemoteTimeChange(requester, next, "advance");
+          const target = this.#phaseStepTarget(message.payload?.phases, 1);
+          if ( !target ) {
+            response.result = { ...this.state };
+            break;
+          }
+          response.result = await this.#handleRemoteTimeChange(requester, target.next, target.reason);
           break;
         }
         case "reduce": {
-          const next = stepState(this.calendar, this.specialDays, this.state,
-            -Math.max(1, asInteger(message.payload?.phases, 1)));
-          response.result = await this.#handleRemoteTimeChange(requester, next, "reduce");
+          const target = this.#phaseStepTarget(message.payload?.phases, -1);
+          if ( !target ) {
+            response.result = { ...this.state };
+            break;
+          }
+          response.result = await this.#handleRemoteTimeChange(requester, target.next, target.reason);
           break;
         }
         case "nextDay": {
@@ -827,7 +873,7 @@ export class PhaseClockEngine {
           break;
         }
         case "addEvent":
-          response.result = await this.#performAddEvent(message.payload ?? {});
+          response.result = await this.addEvent(message.payload ?? {});
           break;
         case "setMoonPhase":
           response.result = await this.#performSetMoonPhase(message.payload?.moonId, message.payload?.phase);
@@ -934,8 +980,25 @@ export class PhaseClockEngine {
     if ( !game.user.isGM ) {
       throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMEvents"));
     }
-    await game.settings.set(MODULE_ID, SETTINGS.EVENTS, normalizeEvents(events, this.calendar));
-    this.#invalidateEvents();
+    return this.#queueEventWrite(async () => {
+      const calendar = this.calendar;
+      const latest = this.#readLatestEvents();
+      const latestById = new Map(latest.map(event => [event.id, event]));
+      const incoming = normalizeEvents(events, calendar);
+
+      // A caller may have copied the list before an alarm finished posting.
+      // Keep the markers written in the meantime instead of losing them.
+      const merged = incoming.map(event => {
+        const current = latestById.get(event.id);
+        if ( !current ) return event;
+        const fired = [...new Set([...current.fired, ...event.fired])].slice(-100);
+        return { ...event, fired };
+      });
+
+      await game.settings.set(MODULE_ID, SETTINGS.EVENTS, merged);
+      this.#invalidateEvents();
+      return clone(merged);
+    });
   }
 
   async saveTimePermission(value) {
@@ -1028,7 +1091,10 @@ export class PhaseClockEngine {
     }
     await game.settings.set(MODULE_ID, SETTINGS.CALENDAR, defaultCalendar());
     await game.settings.set(MODULE_ID, SETTINGS.SPECIAL_DAYS, defaultSpecialDays());
-    await game.settings.set(MODULE_ID, SETTINGS.EVENTS, defaultEvents());
+    await this.#queueEventWrite(async () => {
+      await game.settings.set(MODULE_ID, SETTINGS.EVENTS, defaultEvents());
+      this.#invalidateEvents();
+    });
     await game.settings.set(MODULE_ID, SETTINGS.STATE, defaultState());
     this.#invalidateCalendar();
     this.#invalidateState();

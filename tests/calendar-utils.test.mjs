@@ -26,6 +26,7 @@ import {
   getMonthDays,
   getDaysBeforeYear,
   getYearLength,
+  getYearPhaseCount,
   isLeapYear,
   safeIconClass,
   normalizeTheme
@@ -373,24 +374,36 @@ test("stepping uses each day's own weekly phase count", () => {
   assert.deepEqual(stepState(weekly, [], { day: 2, phase: 0 }, -1), { day: 1, phase: 3 });
 });
 
-test("clicking a passed phase falls back to the next day's first phase when needed", () => {
-  const six = Array.from({ length: 6 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, length: 1 }));
-  const four = Array.from({ length: 4 }, (_, index) => ({ id: `q${index}`, name: `Q${index}`, length: 1 }));
+test("clicked phases follow stable phase ids across different schedules", () => {
+  const friday = [
+    { id: "morning", name: "Morning", length: 1 },
+    { id: "day", name: "Day", length: 1 },
+    { id: "evening", name: "Evening", length: 1 },
+    { id: "night", name: "Night", length: 1 }
+  ];
+  const saturday = [
+    { id: "morning", name: "Morning", length: 1 },
+    { id: "day", name: "Day", length: 1 },
+    { id: "night", name: "Night", length: 1 }
+  ];
   const custom = normalizeCalendar({
     ...DEFAULT_CALENDAR,
     weekdayOffset: 0,
-    weekdays: ["First", "Second"],
-    weekdayPhases: [six, four]
+    weekdays: ["Friday", "Saturday"],
+    weekdayPhases: [friday, saturday]
   });
 
-  assert.equal(getPhaseSchedule(custom, [], 0).phases.length, 6);
-  assert.equal(getPhaseSchedule(custom, [], 1).phases.length, 4);
-  assert.deepEqual(resolveClockPhaseClick(custom, [], { day: 0, phase: 5 }, 4),
+  // Clicking Friday's passed Evening must not become Saturday's Night just
+  // because both happen to use index 2 on their own dials.
+  assert.deepEqual(resolveClockPhaseClick(custom, [], { day: 0, phase: 3 }, 2),
     { day: 1, phase: 0, missing: true });
-  assert.deepEqual(resolveClockPhaseClick(custom, [], { day: 0, phase: 5 }, 2),
-    { day: 1, phase: 2, missing: false });
-  assert.deepEqual(resolveClockPhaseClick(custom, [], { day: 0, phase: 2 }, 4),
-    { day: 0, phase: 4, missing: false });
+  assert.deepEqual(resolveClockPhaseClick(custom, [], { day: 0, phase: 3 }, 1),
+    { day: 1, phase: 1, missing: false });
+  assert.equal(resolveClockPhaseClick(custom, [], { day: 0, phase: 3 }, 3), null);
+
+  // A phase that has not passed yet stays on the current day.
+  assert.deepEqual(resolveClockPhaseClick(custom, [], { day: 0, phase: 1 }, 2),
+    { day: 0, phase: 2, missing: false });
   assert.equal(resolveClockPhaseClick(custom, [], { day: 0, phase: 2 }, 2), null);
 });
 
@@ -399,6 +412,90 @@ test("stepping forward and backward crosses phase and day boundaries", () => {
   assert.deepEqual(forward, { day: 1, phase: 0 });
   const backward = stepState(calendar, specials, { day: 1, phase: 0 }, -1);
   assert.deepEqual(backward, { day: 0, phase: 3 });
+});
+
+test("zero phase steps are no-ops and negative steps rewind", () => {
+  const start = { day: DEFAULT_STATE.day, phase: 2 };
+  assert.deepEqual(stepState(calendar, specials, start, 0), start);
+  assert.deepEqual(stepState(calendar, specials, start, -2), { day: start.day, phase: 0 });
+  const previousLayout = getPhaseLayout(calendar, specials, start.day - 1);
+  assert.deepEqual(stepState(calendar, specials, start, -3),
+    { day: start.day - 1, phase: previousLayout.phases.length - 1 });
+});
+
+test("whole-year phase counts include weekday schedules and special days", () => {
+  const countDays = year => {
+    const first = getDaysBeforeYear(calendar, year);
+    let total = 0;
+    for ( let day = 0; day < getYearLength(calendar, year); day++ ) {
+      total += getPhaseLayout(calendar, specials, first + day).phases.length;
+    }
+    return total;
+  };
+
+  assert.equal(getYearPhaseCount(calendar, specials, 1999), countDays(1999));
+  assert.equal(getYearPhaseCount(calendar, specials, 2000), countDays(2000));
+});
+
+test("year phase counts handle weekly schedules and one-off special days", () => {
+  const custom = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    weekdayPhases: [
+      [
+        { id: "first", name: "First", length: 1 },
+        { id: "second", name: "Second", length: 1 },
+        { id: "third", name: "Third", length: 1 }
+      ],
+      [{ id: "only", name: "Only", length: 1 }],
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  });
+  const oneOff = normalizeSpecialDays([{
+    id: "one-off",
+    name: "One-off",
+    month: 0,
+    day: 2,
+    repeatYearly: false,
+    year: 2000,
+    phases: [
+      { id: "special-a", name: "Special A", length: 1 },
+      { id: "special-b", name: "Special B", length: 1 }
+    ]
+  }], custom);
+
+  const countDays = year => {
+    const first = getDaysBeforeYear(custom, year);
+    let total = 0;
+    for ( let day = 0; day < getYearLength(custom, year); day++ ) {
+      total += getPhaseLayout(custom, oneOff, first + day).phases.length;
+    }
+    return total;
+  };
+
+  for ( const year of [1999, 2000, 2001] ) {
+    assert.equal(getYearPhaseCount(custom, oneOff, year), countDays(year));
+  }
+
+  const start = { day: absoluteFromParts(custom, 2000, 0, 0), phase: 0 };
+  const target = stepState(custom, oneOff, start, 50000);
+  assert.deepEqual(stepState(custom, oneOff, target, -50000), start);
+});
+
+test("very large Phase steps skip whole years instead of looping per phase", () => {
+  const start = { day: DEFAULT_STATE.day, phase: 0 };
+  const delta = 100000000;
+  const began = performance.now();
+  const target = stepState(calendar, specials, start, delta);
+  const elapsed = performance.now() - began;
+
+  assert.ok(Number.isInteger(target.day));
+  assert.ok(target.phase >= 0 && target.phase < getPhaseLayout(calendar, specials, target.day).phases.length);
+  assert.ok(elapsed < 5000, `large step took ${Math.round(elapsed)}ms`);
+  assert.deepEqual(stepState(calendar, specials, target, -delta), start);
 });
 
 test("phase length is visual only and does not change phase stepping", () => {

@@ -30,6 +30,7 @@ modules and systems.
   - One-time, every-X-days, weekly, monthly, and yearly repetition.
   - Alarms still fire when a forward jump skips their phase (for example, Morning to
     Night when an alarm was set for Day).
+  - A failed alarm card is retried and does not stop the remaining alarms in the batch.
   - Alarm de-duplication across reloads and re-entry.
 - A GM-configurable time permission setting: everyone, trusted players and GMs, or GMs
   only. Players without permission send a time-change request that a GM can allow or deny.
@@ -101,9 +102,11 @@ The module manifest is at the repository root.
 - The previous/next phase arrows sit directly beside the current phase name and use a
   borderless, background-free style.
 - Click any phase wedge to set the clock to that phase. If the phase has already
-  passed today, the clock advances to that phase on the next day instead. If that phase
-  does not exist in the next day's schedule, the clock moves to the first phase of the
-  next day and shows a warning.
+  passed today, the clock advances to that phase on the next day instead. Phases are
+  matched by their stable id, so different weekday schedules keep the intended phase
+  even when their wedge positions differ. If that phase does not exist in the next
+  day's schedule, the clock moves to the first phase of the next day and shows a
+  warning.
 - The calendar opens at its normal size. Opening the Note panel expands the window to
   the right instead of compressing the calendar grid.
 - In a day menu, the GM can:
@@ -278,6 +281,11 @@ await game.phaseClock.reduceTime(1);
 await game.phaseClock.advanceTime(8);
 await game.phaseClock.reduceTime(3);
 
+// A count of 0 is a no-op. Negative counts move the other way, so
+// advanceTime(-3) and reduceTime(3) are equivalent.
+await game.phaseClock.advanceTime(0);
+await game.phaseClock.advanceTime(-3);
+
 // Start the next day at phase 0.
 await game.phaseClock.nextDay();
 
@@ -294,7 +302,8 @@ await game.phaseClock.setTime({
 ```
 
 All time-changing methods return the resulting internal state, for example
-`{ day: 12, phase: 2 }`.
+`{ day: 12, phase: 2 }`. Whole-year jumps are calculated with year-sized steps rather
+than visiting every phase, so even very large counts complete quickly.
 
 If a non-GM calls one of these methods, the request is sent to a connected GM. The
 returned promise resolves after the GM has written the new state. If the time permission
@@ -332,6 +341,10 @@ convenience input forms:
 The method returns the created event, including a friendly `startDate` object.
 `name` is optional; when omitted, the description is used as the event's title. When a
 name is provided, the description may be omitted too.
+
+Event writes are serialized. Alarm delivery markers are merged into the latest event
+data by event id, so a card finishing while the GM edits, adds, or deletes an event does
+not undo that change.
 
 ### Moon phases
 
