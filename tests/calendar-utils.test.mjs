@@ -8,6 +8,7 @@ import {
   formatDateLong,
   getPhaseLayout,
   getPhaseSchedule,
+  resolveClockPhaseClick,
   stepState,
   normalizeSpecialDays,
   normalizeCalendar,
@@ -22,6 +23,10 @@ import {
   getEventLabel,
   getSeasonForMonth,
   getSeasonForAbsolute,
+  getMonthDays,
+  getDaysBeforeYear,
+  getYearLength,
+  isLeapYear,
   safeIconClass,
   normalizeTheme
 } from "../scripts/calendar-utils.mjs";
@@ -40,8 +45,8 @@ test("default calendar starts at year 0 and current time is January 1, 2000", ()
   const start = dateFromAbsolute(calendar, 0);
   assert.equal(start.year, 0);
   assert.equal(start.monthName, "January");
-  assert.equal(start.weekdayName, "Monday");
-  assert.equal(DEFAULT_STATE.day, 730000);
+  assert.equal(start.weekdayName, "Friday");
+  assert.equal(DEFAULT_STATE.day, 730500);
   assert.equal(formatDateLong(calendar, DEFAULT_STATE.day), "Saturday, January 1st, 2000");
 });
 
@@ -51,6 +56,36 @@ test("default seasons are assigned to months and the current date", () => {
   assert.equal(getSeasonForMonth(calendar, 3).name, "Spring");
   assert.equal(getSeasonForMonth(calendar, 8).name, "Autumn");
   assert.equal(getSeasonForAbsolute(calendar, DEFAULT_STATE.day).name, "Winter");
+});
+
+test("leap years add their extra days to the configured month", () => {
+  assert.equal(calendar.leapYear.every, 4);
+  assert.equal(calendar.leapYear.month, 1);
+  assert.equal(getYearLength(calendar, 1999), 365);
+  assert.equal(getYearLength(calendar, 2000), 366);
+  assert.equal(getYearLength(calendar, 2001), 365);
+  assert.equal(isLeapYear(calendar, 2000), true);
+  assert.equal(isLeapYear(calendar, 2001), false);
+  assert.equal(getMonthDays(calendar, 1, 2000), 29);
+  assert.equal(getMonthDays(calendar, 1, 2001), 28);
+  assert.equal(getDaysBeforeYear(calendar, 2001) - getDaysBeforeYear(calendar, 2000), 366);
+
+  const leapDay = dateFromParts(calendar, 2000, 1, 28);
+  assert.equal(leapDay.monthName, "February");
+  assert.equal(leapDay.day, 28);
+  assert.equal(dateFromAbsolute(calendar, leapDay.absoluteDay).day, 28);
+  assert.equal(dateFromParts(calendar, 2001, 1, 28).day, 27);
+
+  const noLeap = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    leapYear: { every: 0, month: 1, days: 0 }
+  });
+  assert.equal(getYearLength(noLeap, 2000), 365);
+
+  // Calendars saved before leap years existed stay on fixed-length years.
+  const legacy = normalizeCalendar({ ...DEFAULT_CALENDAR, leapYear: undefined });
+  assert.equal(legacy.leapYear.every, 0);
+  assert.equal(getYearLength(legacy, 2000), 365);
 });
 
 test("custom seasons are normalized and only valid assignments survive", () => {
@@ -268,17 +303,17 @@ test("weekly weekday phases replace ordinary phases without making a day special
   assert.equal(weekly.weekdayPhases[1], null);
   assert.equal(weekly.weekdayPhases[2], null);
 
-  // Absolute day 2 is the first Sunday with the default weekday offset.
-  const sunday = getPhaseSchedule(weekly, [], 2);
+  // Absolute day 1 is the first Sunday with the default weekday offset.
+  const sunday = getPhaseSchedule(weekly, [], 1);
   assert.equal(sunday.source, "weekday");
   assert.equal(sunday.special, null);
   assert.deepEqual(sunday.phases.map(phase => phase.name), ["Late Morning", "Day Off", "Evening", "Night"]);
 
-  const monday = getPhaseSchedule(weekly, [], 3);
+  const monday = getPhaseSchedule(weekly, [], 2);
   assert.equal(monday.source, "default");
   assert.deepEqual(monday.phases.map(phase => phase.name), ["Morning", "Day", "Afternoon", "Evening", "Night"]);
 
-  const sundayLayout = getPhaseLayout(weekly, [], 2);
+  const sundayLayout = getPhaseLayout(weekly, [], 1);
   assert.equal(sundayLayout.phases.length, 4);
   assert.ok(Math.abs(sundayLayout.entries[1].end - sundayLayout.entries[1].start - 0.4) < 1e-9);
 });
@@ -334,8 +369,29 @@ test("stepping uses each day's own weekly phase count", () => {
   });
 
   assert.deepEqual(stepState(weekly, [], { day: 1, phase: 4 }, 1), { day: 2, phase: 0 });
-  assert.deepEqual(stepState(weekly, [], { day: 2, phase: 3 }, 1), { day: 3, phase: 0 });
-  assert.deepEqual(stepState(weekly, [], { day: 2, phase: 0 }, -1), { day: 1, phase: 4 });
+  assert.deepEqual(stepState(weekly, [], { day: 2, phase: 4 }, 1), { day: 3, phase: 0 });
+  assert.deepEqual(stepState(weekly, [], { day: 2, phase: 0 }, -1), { day: 1, phase: 3 });
+});
+
+test("clicking a passed phase falls back to the next day's first phase when needed", () => {
+  const six = Array.from({ length: 6 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, length: 1 }));
+  const four = Array.from({ length: 4 }, (_, index) => ({ id: `q${index}`, name: `Q${index}`, length: 1 }));
+  const custom = normalizeCalendar({
+    ...DEFAULT_CALENDAR,
+    weekdayOffset: 0,
+    weekdays: ["First", "Second"],
+    weekdayPhases: [six, four]
+  });
+
+  assert.equal(getPhaseSchedule(custom, [], 0).phases.length, 6);
+  assert.equal(getPhaseSchedule(custom, [], 1).phases.length, 4);
+  assert.deepEqual(resolveClockPhaseClick(custom, [], { day: 0, phase: 5 }, 4),
+    { day: 1, phase: 0, missing: true });
+  assert.deepEqual(resolveClockPhaseClick(custom, [], { day: 0, phase: 5 }, 2),
+    { day: 1, phase: 2, missing: false });
+  assert.deepEqual(resolveClockPhaseClick(custom, [], { day: 0, phase: 2 }, 4),
+    { day: 0, phase: 4, missing: false });
+  assert.equal(resolveClockPhaseClick(custom, [], { day: 0, phase: 2 }, 2), null);
 });
 
 test("stepping forward and backward crosses phase and day boundaries", () => {
@@ -367,6 +423,22 @@ test("transition construction and 6-second cap", () => {
   assert.ok(transition.segments.length > 2);
   assert.ok(transition.duration <= 6000);
   assert.ok(transition.duration >= 1000);
+});
+
+test("multi-year jumps animate only to the next year boundary", () => {
+  const forward = buildTransition(calendar, specials, { day: 0, phase: 0 }, { day: 200000, phase: 0 });
+  assert.equal(forward.capped, true);
+  assert.ok(forward.segments.length <= 370);
+  assert.equal(forward.final.day, 200000);
+  assert.ok(forward.next.day < forward.final.day);
+  assert.ok(forward.duration <= 6000);
+
+  const backward = buildTransition(calendar, specials, { day: 200000, phase: 0 }, { day: 0, phase: 0 });
+  assert.equal(backward.capped, true);
+  assert.ok(backward.segments.length <= 370);
+  assert.equal(backward.final.day, 0);
+  assert.ok(backward.next.day > backward.final.day);
+  assert.ok(backward.duration <= 6000);
 });
 
 test("event recurrence handles fixed, weekly, monthly, and yearly events", () => {

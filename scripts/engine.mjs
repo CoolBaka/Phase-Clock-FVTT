@@ -2,6 +2,7 @@ import {
   MODULE_ID,
   SETTINGS,
   SOCKET_CHANNEL,
+  TIME_PERMISSIONS,
   defaultCalendar,
   defaultEvents,
   defaultSpecialDays,
@@ -23,6 +24,7 @@ import {
   getMoonView,
   getPhaseLayout,
   getSeasonForMonth,
+  getSpecialDayForDate,
   makeId,
   normalizeCalendar,
   normalizeEvents,
@@ -37,6 +39,7 @@ import { applyTheme } from "./theme.mjs";
 import { getThemePreset, resolveThemePreset } from "./theme-presets.mjs";
 
 const TIMEOUT_MS = 8000;
+const APPROVAL_TIMEOUT_MS = 120000;
 
 function sameState(a, b) {
   return Boolean(a && b) && (a.day === b.day) && (a.phase === b.phase);
@@ -52,6 +55,35 @@ export class PhaseClockEngine {
   #rpcPending = new Map();
   #lastReason = "external";
   #lastResolvedThemeKey = null;
+  #alarmQueue = Promise.resolve();
+
+  /*
+   * Normalized world data is immutable until the matching setting changes.
+   * Keeping it here avoids rebuilding the calendar, events, state, and the
+   * complete snapshot for every small getter and every render.
+   */
+  #cache = {
+    calendarRaw: undefined,
+    calendar: null,
+    specialDaysRaw: undefined,
+    specialDaysCalendar: null,
+    specialDays: null,
+    eventsRaw: undefined,
+    eventsCalendar: null,
+    events: null,
+    stateRaw: undefined,
+    stateCalendar: null,
+    stateSpecialDays: null,
+    state: null,
+    storedThemeSignature: undefined,
+    storedTheme: null,
+    forcedThemeRaw: undefined,
+    forcedTheme: undefined,
+    resolvedThemeStored: null,
+    resolvedThemeSeason: undefined,
+    resolvedTheme: null,
+    snapshot: null
+  };
 
   /* ---------------------------------------------------------------------- */
   /*  Raw settings                                                          */
@@ -74,33 +106,139 @@ export class PhaseClockEngine {
   }
 
   get storedTheme() {
-    return normalizeTheme(game.settings.get(MODULE_ID, SETTINGS.THEME));
+    const raw = game.settings.get(MODULE_ID, SETTINGS.THEME);
+    const signature = (raw && typeof raw === "object") ? JSON.stringify(raw) : String(raw);
+    const cache = this.#cache;
+    if ( !cache.storedTheme || signature !== cache.storedThemeSignature ) {
+      cache.storedThemeSignature = signature;
+      cache.storedTheme = normalizeTheme(raw);
+    }
+    return cache.storedTheme;
   }
 
   get forcedTheme() {
-    const value = game.settings.get(MODULE_ID, SETTINGS.THEME_FOR_ALL);
-    if ( !value || (typeof value !== "object") ) return null;
-    return normalizeTheme(value);
+    const raw = game.settings.get(MODULE_ID, SETTINGS.THEME_FOR_ALL);
+    const cache = this.#cache;
+    if ( cache.forcedTheme === undefined || raw !== cache.forcedThemeRaw ) {
+      cache.forcedThemeRaw = raw;
+      cache.forcedTheme = (raw && typeof raw === "object") ? normalizeTheme(raw) : null;
+    }
+    return cache.forcedTheme;
   }
 
   get theme() {
-    return resolveThemePreset(this.storedTheme, this.getCurrentSeason());
+    const stored = this.storedTheme;
+    const season = this.#currentSeason();
+    const seasonKey = season
+      ? `${season.id}:${season.themeSeason ?? ""}:${season.name ?? ""}`
+      : "";
+    const cache = this.#cache;
+    if ( cache.resolvedTheme
+      && cache.resolvedThemeStored === stored
+      && cache.resolvedThemeSeason === seasonKey ) {
+      return cache.resolvedTheme;
+    }
+    cache.resolvedThemeStored = stored;
+    cache.resolvedThemeSeason = seasonKey;
+    cache.resolvedTheme = resolveThemePreset(stored, season);
+    return cache.resolvedTheme;
   }
 
   get calendar() {
-    return normalizeCalendar(this.rawCalendar);
+    const raw = this.rawCalendar;
+    const cache = this.#cache;
+    if ( !cache.calendar || raw !== cache.calendarRaw ) {
+      cache.calendarRaw = raw;
+      cache.calendar = normalizeCalendar(raw);
+    }
+    return cache.calendar;
   }
 
   get specialDays() {
-    return normalizeSpecialDays(this.rawSpecialDays, this.calendar);
+    const raw = this.rawSpecialDays;
+    const calendar = this.calendar;
+    const cache = this.#cache;
+    if ( !cache.specialDays
+      || raw !== cache.specialDaysRaw
+      || calendar !== cache.specialDaysCalendar ) {
+      cache.specialDaysRaw = raw;
+      cache.specialDaysCalendar = calendar;
+      cache.specialDays = normalizeSpecialDays(raw, calendar);
+    }
+    return cache.specialDays;
   }
 
   get events() {
-    return normalizeEvents(this.rawEvents, this.calendar);
+    const raw = this.rawEvents;
+    const calendar = this.calendar;
+    const cache = this.#cache;
+    if ( !cache.events || raw !== cache.eventsRaw || calendar !== cache.eventsCalendar ) {
+      cache.eventsRaw = raw;
+      cache.eventsCalendar = calendar;
+      cache.events = normalizeEvents(raw, calendar);
+    }
+    return cache.events;
   }
 
   get state() {
-    return normalizeState(this.calendar, this.specialDays, this.rawState);
+    const raw = this.rawState;
+    const calendar = this.calendar;
+    const specialDays = this.specialDays;
+    const cache = this.#cache;
+    if ( !cache.state
+      || raw !== cache.stateRaw
+      || calendar !== cache.stateCalendar
+      || specialDays !== cache.stateSpecialDays ) {
+      cache.stateRaw = raw;
+      cache.stateCalendar = calendar;
+      cache.stateSpecialDays = specialDays;
+      cache.state = normalizeState(calendar, specialDays, raw);
+    }
+    return cache.state;
+  }
+
+  get timePermission() {
+    const value = game.settings.get(MODULE_ID, SETTINGS.TIME_PERMISSION);
+    return TIME_PERMISSIONS.includes(value) ? value : "all";
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /*  Cache invalidation                                                    */
+  /* ---------------------------------------------------------------------- */
+
+  #invalidateCalendar() {
+    const cache = this.#cache;
+    cache.calendar = null;
+    cache.specialDays = null;
+    cache.events = null;
+    cache.state = null;
+    cache.snapshot = null;
+    cache.resolvedTheme = null;
+  }
+
+  #invalidateSpecialDays() {
+    const cache = this.#cache;
+    cache.specialDays = null;
+    cache.state = null;
+    cache.snapshot = null;
+  }
+
+  #invalidateEvents() {
+    const cache = this.#cache;
+    cache.events = null;
+    cache.snapshot = null;
+  }
+
+  #invalidateState() {
+    const cache = this.#cache;
+    cache.state = null;
+    cache.snapshot = null;
+  }
+
+  #invalidateStoredTheme() {
+    const cache = this.#cache;
+    cache.storedTheme = null;
+    cache.resolvedTheme = null;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -109,20 +247,26 @@ export class PhaseClockEngine {
 
   getSnapshot() {
     const calendar = this.calendar;
-    const specialDays = normalizeSpecialDays(this.rawSpecialDays, calendar);
-    const events = normalizeEvents(this.rawEvents, calendar);
-    const state = normalizeState(calendar, specialDays, this.rawState);
+    const specialDays = this.specialDays;
+    const events = this.events;
+    const state = this.state;
+    const cache = this.#cache;
+    if ( cache.snapshot
+      && cache.snapshot.calendar === calendar
+      && cache.snapshot.specialDays === specialDays
+      && cache.snapshot.events === events
+      && cache.snapshot.state === state ) {
+      return cache.snapshot;
+    }
+
     const date = dateFromAbsolute(calendar, state.day);
     const layout = getPhaseLayout(calendar, specialDays, state.day);
     const current = layout.entries[state.phase] ?? layout.entries[0];
     const dayFraction = getDayProgress(calendar, specialDays, state, "center");
     const season = getSeasonForMonth(calendar, date.month);
-    const special = specialDays.find(entry => {
-      if ( entry.month !== date.month || entry.day !== date.day ) return false;
-      return entry.repeatYearly !== false || entry.year === date.year;
-    }) ?? null;
+    const special = getSpecialDayForDate(calendar, specialDays, date);
 
-    return {
+    cache.snapshot = {
       calendar,
       specialDays,
       events,
@@ -145,10 +289,17 @@ export class PhaseClockEngine {
       moons: calendar.moons.map(moon => getMoonView(moon, state.day, dayFraction)),
       eventsToday: getEventsForDate(calendar, events, date)
     };
+    return cache.snapshot;
   }
 
-  getCurrentDate() {
-    const snapshot = this.getSnapshot();
+  #currentSeason() {
+    const state = this.state;
+    const calendar = this.calendar;
+    const date = dateFromAbsolute(calendar, state.day);
+    return getSeasonForMonth(calendar, date.month);
+  }
+
+  #dateApi(snapshot) {
     return {
       ...snapshot.date,
       month: snapshot.date.month + 1,
@@ -163,13 +314,20 @@ export class PhaseClockEngine {
     };
   }
 
+  getCurrentDate() {
+    return this.#dateApi(this.getSnapshot());
+  }
+
   getCurrentPhase() {
     const snapshot = this.getSnapshot();
     return {
       ...snapshot.phase,
       index: snapshot.phaseIndex,
-      date: this.getCurrentDate(),
-      dayPhases: this.getCurrentPhases()
+      date: this.#dateApi(snapshot),
+      dayPhases: snapshot.phases.map(phase => ({
+        ...phase,
+        current: phase.active
+      }))
     };
   }
 
@@ -180,8 +338,18 @@ export class PhaseClockEngine {
     }));
   }
 
+  /** Number of phases used by a specific absolute day. */
+  getPhaseCountForDay(absoluteDay) {
+    const layout = getPhaseLayout(
+      this.calendar,
+      this.specialDays,
+      asInteger(absoluteDay, this.state.day)
+    );
+    return layout.phases.length;
+  }
+
   getCurrentSeason() {
-    const season = this.getSnapshot().season;
+    const season = this.#currentSeason();
     return season ? clone(season) : null;
   }
 
@@ -209,8 +377,8 @@ export class PhaseClockEngine {
 
   getEvents() {
     const calendar = this.calendar;
-    const specialDays = normalizeSpecialDays(this.rawSpecialDays, calendar);
-    return clone(normalizeEvents(this.rawEvents, calendar)).map(event => {
+    const specialDays = this.specialDays;
+    return clone(this.events).map(event => {
       const date = dateFromAbsolute(calendar, absoluteFromParts(calendar, event.year, event.month, event.day));
       return {
         ...event,
@@ -243,6 +411,7 @@ export class PhaseClockEngine {
     const current = this.storedTheme;
     if ( JSON.stringify(current) !== JSON.stringify(forced) ) {
       await game.settings.set(MODULE_ID, SETTINGS.THEME, forced);
+      this.#invalidateStoredTheme();
     }
     this.#lastResolvedThemeKey = null;
     this.applyCurrentTheme();
@@ -250,9 +419,8 @@ export class PhaseClockEngine {
   }
 
   applyCurrentTheme() {
-    const stored = this.storedTheme;
-    const season = this.getCurrentSeason();
-    const resolved = resolveThemePreset(stored, season);
+    const season = this.#currentSeason();
+    const resolved = this.theme;
     const key = `${resolved.preset}:${resolved.resolvedPreset}:${resolved.background}:${resolved.panel}:${resolved.accent}`;
     if ( key === this.#lastResolvedThemeKey ) return;
     this.#lastResolvedThemeKey = key;
@@ -264,7 +432,9 @@ export class PhaseClockEngine {
    */
   handleUpdateSetting(setting, changes, options, userId) {
     const prefix = `${MODULE_ID}.`;
+    if ( !setting.key?.startsWith(prefix) ) return;
     if ( setting.key === `${prefix}${SETTINGS.STATE}` ) {
+      this.#invalidateState();
       const next = this.state;
       const previous = this.#lastState;
       this.#lastState = next;
@@ -279,84 +449,120 @@ export class PhaseClockEngine {
       });
       this.applyCurrentTheme();
 
-      if ( game.user.isGM ) this.#checkAlarms(next).catch(err => console.error(`${MODULE_ID} | Alarm check failed`, err));
+      if ( game.user.isGM ) {
+        const designatedGM = game.users.activeGM;
+        if ( !designatedGM || designatedGM.id === game.user.id ) {
+          this.#queueAlarmCheck(previous, next);
+        }
+      }
       return;
     }
 
     if ( setting.key === `${prefix}${SETTINGS.THEME_FOR_ALL}` ) {
+      this.#cache.forcedTheme = undefined;
       this.#applyForcedTheme().catch(err => console.error(`${MODULE_ID} | Forced theme failed`, err));
       return;
     }
 
-    if ( [SETTINGS.CALENDAR, SETTINGS.SPECIAL_DAYS, SETTINGS.EVENTS].includes(setting.key.slice(prefix.length)) ) {
+    const dataKey = setting.key.slice(prefix.length);
+    if ( [SETTINGS.CALENDAR, SETTINGS.SPECIAL_DAYS, SETTINGS.EVENTS].includes(dataKey) ) {
+      if ( dataKey === SETTINGS.CALENDAR ) {
+        this.#invalidateCalendar();
+        this.#lastState = this.state;
+      }
+      else if ( dataKey === SETTINGS.SPECIAL_DAYS ) {
+        this.#invalidateSpecialDays();
+        this.#lastState = this.state;
+      }
+      else {
+        this.#invalidateEvents();
+      }
       Hooks.callAll("phaseClockDataChanged", {
-        type: setting.key.slice(prefix.length),
+        type: dataKey,
         userId
       });
-      if ( setting.key === `${prefix}${SETTINGS.CALENDAR}` ) this.applyCurrentTheme();
+      if ( dataKey === SETTINGS.CALENDAR ) this.applyCurrentTheme();
     }
   }
 
-  handleClientSettingChanged(key, value) {
+  handleClientSettingChanged(key) {
     if ( key !== `${MODULE_ID}.${SETTINGS.THEME}` ) return;
-    const theme = normalizeTheme(value);
-    const season = this.getCurrentSeason();
-    const resolved = resolveThemePreset(theme, season);
+    this.#invalidateStoredTheme();
+    const theme = this.theme;
+    const season = this.#currentSeason();
     this.#lastResolvedThemeKey = null;
-    applyTheme(resolved, season);
-    Hooks.callAll("phaseClockThemeChanged", { theme: resolved });
+    applyTheme(theme, season);
+    Hooks.callAll("phaseClockThemeChanged", { theme });
   }
 
   /* ---------------------------------------------------------------------- */
   /*  Public time API                                                       */
   /* ---------------------------------------------------------------------- */
 
-  async advance(phases=1, options={}) {
-    const count = Math.max(1, asInteger(phases, 1));
-    if ( !game.user.isGM ) return this.#rpc("advance", { phases: count }, options);
-    const current = this.state;
-    const next = stepState(this.calendar, this.specialDays, current, count);
-    await this.#writeState(next, "advance");
-    return { ...next };
+  canChangeTime(user=game.user) {
+    if ( user?.isGM ) return true;
+    const permission = this.timePermission;
+    if ( permission === "all" ) return true;
+    if ( permission === "trusted" ) {
+      const trustedRole = globalThis.CONST?.USER_ROLES?.TRUSTED ?? 2;
+      return Number(user?.role ?? 0) >= trustedRole;
+    }
+    return false;
   }
 
-  async reduce(phases=1, options={}) {
-    const count = Math.max(1, asInteger(phases, 1));
-    if ( !game.user.isGM ) return this.#rpc("reduce", { phases: count }, options);
-    const current = this.state;
-    const next = stepState(this.calendar, this.specialDays, current, -count);
-    await this.#writeState(next, "reduce");
-    return { ...next };
-  }
-
-  async nextDay(options={}) {
-    if ( !game.user.isGM ) return this.#rpc("nextDay", {}, options);
-    const next = advanceToNextDay(this.calendar, this.specialDays, this.state);
-    await this.#writeState(next, "nextDay");
-    return { ...next };
-  }
-
-  async jumpToDayStart(absoluteDay, options={}) {
-    if ( !game.user.isGM ) return this.#rpc("jumpToDayStart", { absoluteDay }, options);
-    const next = normalizeState(this.calendar, this.specialDays, {
-      day: asInteger(absoluteDay, this.state.day),
-      phase: 0
-    });
-    await this.#writeState(next, "jumpToDayStart");
-    return { ...next };
-  }
-
-  async setTime({ year, month, day, phase=0, absoluteDay=null } = {}, options={}) {
-    if ( !game.user.isGM ) return this.#rpc("setTime", { year, month, day, phase, absoluteDay }, options);
+  #resolveTimeTarget({ year, month, day, phase=0, absoluteDay=null }={}) {
     const calendar = this.calendar;
     const hasAbsoluteDay = absoluteDay !== null && absoluteDay !== undefined && absoluteDay !== "";
     const targetDay = hasAbsoluteDay
       ? asInteger(absoluteDay, 0)
-      : absoluteFromParts(calendar, asInteger(year, calendar.startYear), Math.max(0, asInteger(month, 1) - 1),
-        Math.max(0, asInteger(day, 1) - 1));
-    const next = normalizeState(calendar, this.specialDays, { day: targetDay, phase: asInteger(phase, 0) });
-    await this.#writeState(next, "setTime");
-    return { ...next };
+      : absoluteFromParts(calendar, asInteger(year, calendar.startYear),
+        Math.max(0, asInteger(month, 1) - 1), Math.max(0, asInteger(day, 1) - 1));
+    return normalizeState(calendar, this.specialDays, {
+      day: targetDay,
+      phase: asInteger(phase, 0)
+    });
+  }
+
+  async #commitTime(next, reason, options={}) {
+    const normalized = normalizeState(this.calendar, this.specialDays, next);
+    if ( game.user.isGM ) return this.#writeState(normalized, reason);
+
+    const payload = { absoluteDay: normalized.day, phase: normalized.phase };
+    if ( this.canChangeTime(game.user) ) return this.#rpc("setTime", payload, options);
+    return this.#rpc("requestTime", payload, {
+      ...options,
+      timeout: Math.max(Number(options.timeout) || 0, APPROVAL_TIMEOUT_MS)
+    });
+  }
+
+  async advance(phases=1, options={}) {
+    const count = Math.max(1, asInteger(phases, 1));
+    const next = stepState(this.calendar, this.specialDays, this.state, count);
+    return this.#commitTime(next, "advance", options);
+  }
+
+  async reduce(phases=1, options={}) {
+    const count = Math.max(1, asInteger(phases, 1));
+    const next = stepState(this.calendar, this.specialDays, this.state, -count);
+    return this.#commitTime(next, "reduce", options);
+  }
+
+  async nextDay(options={}) {
+    const next = advanceToNextDay(this.calendar, this.specialDays, this.state);
+    return this.#commitTime(next, "nextDay", options);
+  }
+
+  async jumpToDayStart(absoluteDay, options={}) {
+    const next = normalizeState(this.calendar, this.specialDays, {
+      day: asInteger(absoluteDay, this.state.day),
+      phase: 0
+    });
+    return this.#commitTime(next, "jumpToDayStart", options);
+  }
+
+  async setTime(data={}, options={}) {
+    const next = this.#resolveTimeTarget(data);
+    return this.#commitTime(next, "setTime", options);
   }
 
   /* ---------------------------------------------------------------------- */
@@ -385,6 +591,7 @@ export class PhaseClockEngine {
     const normalized = normalizeState(this.calendar, this.specialDays, next);
     if ( sameState(this.#lastState, normalized) ) return normalized;
     await game.settings.set(MODULE_ID, SETTINGS.STATE, normalized, { phaseClockReason: reason });
+    this.#invalidateState();
     return normalized;
   }
 
@@ -434,7 +641,7 @@ export class PhaseClockEngine {
       repeat.interval = Math.max(1, asInteger(input.repeatEvery, 1));
     }
 
-    const events = normalizeEvents(this.rawEvents, calendar);
+    const events = clone(this.events);
     const name = String(input.name ?? "").trim();
     const event = {
       id: input.id || makeId("event"),
@@ -452,6 +659,7 @@ export class PhaseClockEngine {
     };
     events.push(event);
     await game.settings.set(MODULE_ID, SETTINGS.EVENTS, events);
+    this.#invalidateEvents();
     return clone({
       ...event,
       startDate: {
@@ -482,6 +690,7 @@ export class PhaseClockEngine {
     const base = ((snapshot.state.day + snapshot.dayFraction) / moon.cycleDays);
     moon.offset = ((target - base) % 1 + 1) % 1;
     await game.settings.set(MODULE_ID, SETTINGS.CALENDAR, calendar);
+    this.#invalidateCalendar();
     const updated = this.calendar.moons.find(entry => entry.id === moon.id);
     const view = getMoonView(updated, snapshot.state.day, snapshot.dayFraction);
     return {
@@ -501,20 +710,27 @@ export class PhaseClockEngine {
   /*  Alarm delivery                                                        */
   /* ---------------------------------------------------------------------- */
 
-  async #checkAlarms(state) {
+  #queueAlarmCheck(previous, current) {
+    const run = () => this.#checkAlarms(previous, current)
+      .catch(err => console.error(`${MODULE_ID} | Alarm check failed`, err));
+    this.#alarmQueue = this.#alarmQueue.then(run, run);
+    return this.#alarmQueue;
+  }
+
+  async #checkAlarms(previous, current) {
     const calendar = this.calendar;
     const specialDays = this.specialDays;
-    const events = normalizeEvents(this.rawEvents, calendar);
+    const events = clone(this.events);
     if ( !events.some(event => event.alarm) ) return;
-    const date = dateFromAbsolute(calendar, state.day);
     const fired = await processAlarms({
       calendar,
       specialDays,
       events,
-      state,
-      date,
+      previous,
+      current,
       saveEvents: async updated => {
         await game.settings.set(MODULE_ID, SETTINGS.EVENTS, updated);
+        this.#invalidateEvents();
       }
     });
     if ( fired.length ) Hooks.callAll("phaseClockAlarmsFired", fired);
@@ -532,6 +748,7 @@ export class PhaseClockEngine {
 
       if ( message.type === "rpc" && game.user.isGM ) {
         if ( message.requesterId === game.user.id ) return;
+        if ( message.targetUserId && message.targetUserId !== game.user.id ) return;
         this.#handleRpcRequest(message).catch(err => console.error(`${MODULE_ID} | RPC failed`, err));
         return;
       }
@@ -558,34 +775,57 @@ export class PhaseClockEngine {
   async #receiveTheme(rawTheme) {
     const normalized = normalizeTheme(rawTheme);
     await game.settings.set(MODULE_ID, SETTINGS.THEME, normalized);
+    this.#invalidateStoredTheme();
     this.#lastResolvedThemeKey = null;
     this.applyCurrentTheme();
   }
 
   async #handleRpcRequest(message) {
-    const allowed = ["advance", "reduce", "nextDay", "jumpToDayStart", "setTime", "addEvent", "setMoonPhase"];
+    const allowed = ["advance", "reduce", "nextDay", "jumpToDayStart", "setTime",
+      "requestTime", "addEvent", "setMoonPhase"];
     let response;
     try {
       if ( !allowed.includes(message.action) ) {
         throw new Error(game.i18n.localize("PHASECLOCK.Notifications.UnsupportedAction"));
       }
+      const requester = game.users.get(message.requesterId);
       response = { type: "rpc-result", requestId: message.requestId, targetUserId: message.requesterId, ok: true, result: null };
       switch ( message.action ) {
-        case "advance":
-          response.result = await this.advance(Math.max(1, asInteger(message.payload?.phases, 1)));
+        case "advance": {
+          const next = stepState(this.calendar, this.specialDays, this.state,
+            Math.max(1, asInteger(message.payload?.phases, 1)));
+          response.result = await this.#handleRemoteTimeChange(requester, next, "advance");
           break;
-        case "reduce":
-          response.result = await this.reduce(Math.max(1, asInteger(message.payload?.phases, 1)));
+        }
+        case "reduce": {
+          const next = stepState(this.calendar, this.specialDays, this.state,
+            -Math.max(1, asInteger(message.payload?.phases, 1)));
+          response.result = await this.#handleRemoteTimeChange(requester, next, "reduce");
           break;
-        case "nextDay":
-          response.result = await this.nextDay();
+        }
+        case "nextDay": {
+          const next = advanceToNextDay(this.calendar, this.specialDays, this.state);
+          response.result = await this.#handleRemoteTimeChange(requester, next, "nextDay");
           break;
-        case "jumpToDayStart":
-          response.result = await this.jumpToDayStart(asInteger(message.payload?.absoluteDay, this.state.day));
+        }
+        case "jumpToDayStart": {
+          const next = normalizeState(this.calendar, this.specialDays, {
+            day: asInteger(message.payload?.absoluteDay, this.state.day),
+            phase: 0
+          });
+          response.result = await this.#handleRemoteTimeChange(requester, next, "jumpToDayStart");
           break;
-        case "setTime":
-          response.result = await this.setTime(message.payload ?? {});
+        }
+        case "setTime": {
+          const next = this.#resolveTimeTarget(message.payload ?? {});
+          response.result = await this.#handleRemoteTimeChange(requester, next, "setTime");
           break;
+        }
+        case "requestTime": {
+          const next = this.#resolveTimeTarget(message.payload ?? {});
+          response.result = await this.#handleRemoteTimeChange(requester, next, "setTime", true);
+          break;
+        }
         case "addEvent":
           response.result = await this.#performAddEvent(message.payload ?? {});
           break;
@@ -606,21 +846,63 @@ export class PhaseClockEngine {
     game.socket.emit(SOCKET_CHANNEL, response);
   }
 
+  async #handleRemoteTimeChange(requester, next, reason, forceApproval=false) {
+    const normalized = normalizeState(this.calendar, this.specialDays, next);
+    if ( !forceApproval && this.canChangeTime(requester) ) {
+      return this.#writeState(normalized, reason);
+    }
+    const approved = await this.#requestTimeApproval(requester, normalized);
+    if ( !approved ) {
+      throw new Error(game.i18n.localize("PHASECLOCK.Permissions.Denied"));
+    }
+    return this.#writeState(normalized, "permission");
+  }
+
+  async #requestTimeApproval(requester, target) {
+    const calendar = this.calendar;
+    const layout = getPhaseLayout(calendar, this.specialDays, target.day);
+    const phaseName = layout.entries[target.phase]?.phase.name ?? "";
+    const playerName = String(requester?.name ?? "").trim()
+      || game.i18n.localize("PHASECLOCK.Permissions.UnknownPlayer");
+    const targetLabel = game.i18n.format("PHASECLOCK.Permissions.Target", {
+      date: formatDateLong(calendar, target.day),
+      phase: phaseName
+    });
+    return foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("PHASECLOCK.Permissions.RequestTitle") },
+      content: `<p>${game.i18n.format("PHASECLOCK.Permissions.RequestMessage", {
+        player: foundry.utils.escapeHTML(playerName),
+        target: foundry.utils.escapeHTML(targetLabel)
+      })}</p>`,
+      yes: {
+        icon: "fa-solid fa-check",
+        label: game.i18n.localize("PHASECLOCK.Permissions.Allow")
+      },
+      no: {
+        icon: "fa-solid fa-xmark",
+        label: game.i18n.localize("PHASECLOCK.Permissions.Deny")
+      }
+    });
+  }
+
   #rpc(action, payload, options={}) {
-    if ( !game.users.some(user => user.isGM && user.active) ) {
+    const gm = game.users.activeGM;
+    if ( !gm ) {
       return Promise.reject(new Error(game.i18n.localize("PHASECLOCK.Notifications.NoActiveGM")));
     }
     const requestId = foundry.utils.randomID();
+    const timeoutMs = Math.max(1000, Number(options.timeout) || TIMEOUT_MS);
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.#rpcPending.delete(requestId);
         reject(new Error(game.i18n.localize("PHASECLOCK.Notifications.GMTimeout")));
-      }, TIMEOUT_MS);
+      }, timeoutMs);
       this.#rpcPending.set(requestId, { resolve, reject, timeout });
       game.socket.emit(SOCKET_CHANNEL, {
         type: "rpc",
         requestId,
         requesterId: game.user.id,
+        targetUserId: gm.id,
         action,
         payload
       });
@@ -636,6 +918,7 @@ export class PhaseClockEngine {
       throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMCalendar"));
     }
     await game.settings.set(MODULE_ID, SETTINGS.CALENDAR, normalizeCalendar(calendar));
+    this.#invalidateCalendar();
   }
 
   async saveSpecialDays(specialDays) {
@@ -644,6 +927,7 @@ export class PhaseClockEngine {
     }
     await game.settings.set(MODULE_ID, SETTINGS.SPECIAL_DAYS,
       normalizeSpecialDays(specialDays, this.calendar));
+    this.#invalidateSpecialDays();
   }
 
   async saveEvents(events) {
@@ -651,6 +935,20 @@ export class PhaseClockEngine {
       throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMEvents"));
     }
     await game.settings.set(MODULE_ID, SETTINGS.EVENTS, normalizeEvents(events, this.calendar));
+    this.#invalidateEvents();
+  }
+
+  async saveTimePermission(value) {
+    if ( !game.user.isGM ) {
+      throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMTimePermission"));
+    }
+    const permission = TIME_PERMISSIONS.includes(value) ? value : "all";
+    await game.settings.set(MODULE_ID, SETTINGS.TIME_PERMISSION, permission);
+    return permission;
+  }
+
+  getTimePermission() {
+    return this.timePermission;
   }
 
   async saveTheme(theme) {
@@ -667,6 +965,7 @@ export class PhaseClockEngine {
     }
     const normalized = normalizeTheme(source);
     await game.settings.set(MODULE_ID, SETTINGS.THEME, normalized);
+    this.#invalidateStoredTheme();
     this.#lastResolvedThemeKey = null;
     this.applyCurrentTheme();
     return normalized;
@@ -692,6 +991,7 @@ export class PhaseClockEngine {
     }
     const normalized = await this.saveTheme(theme);
     await game.settings.set(MODULE_ID, SETTINGS.THEME_FOR_ALL, normalized);
+    this.#cache.forcedTheme = undefined;
     game.socket.emit(SOCKET_CHANNEL, {
       type: "theme",
       theme: normalized,
@@ -705,12 +1005,14 @@ export class PhaseClockEngine {
       throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMThemeAll"));
     }
     await game.settings.set(MODULE_ID, SETTINGS.THEME_FOR_ALL, null);
+    this.#cache.forcedTheme = undefined;
   }
 
   async resetTheme({ broadcast=false } = {}) {
     const theme = defaultTheme();
     if ( broadcast ) return this.setThemeForAll(theme);
     await game.settings.set(MODULE_ID, SETTINGS.THEME, theme);
+    this.#invalidateStoredTheme();
     this.#lastResolvedThemeKey = null;
     this.applyCurrentTheme();
     return theme;
@@ -728,6 +1030,9 @@ export class PhaseClockEngine {
     await game.settings.set(MODULE_ID, SETTINGS.SPECIAL_DAYS, defaultSpecialDays());
     await game.settings.set(MODULE_ID, SETTINGS.EVENTS, defaultEvents());
     await game.settings.set(MODULE_ID, SETTINGS.STATE, defaultState());
+    this.#invalidateCalendar();
+    this.#invalidateState();
+    this.#lastState = this.state;
   }
 }
 

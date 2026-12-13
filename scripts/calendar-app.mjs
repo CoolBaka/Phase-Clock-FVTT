@@ -9,6 +9,7 @@ import {
   getEventPhaseNames,
   getEventsForDate,
   getMoonView,
+  getMonthDays,
   getPhaseLayout,
   getPhaseSchedule,
   getSeasonForMonth,
@@ -122,7 +123,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#displayYear = asInteger(this.#displayYear, date.year);
 
     const firstOfMonth = dateFromParts(calendar, this.#displayYear, this.#displayMonth, 0);
-    const daysInMonth = calendar.months[this.#displayMonth].days;
+    const daysInMonth = getMonthDays(calendar, this.#displayMonth, this.#displayYear);
     const weekLength = calendar.weekdays.length;
     const leadingDays = firstOfMonth.weekdayIndex;
     const gridDays = Math.ceil((leadingDays + daysInMonth) / weekLength) * weekLength;

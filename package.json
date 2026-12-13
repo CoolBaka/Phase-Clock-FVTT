@@ -1,11 +1,11 @@
 {
   "name": "phase-clock",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Phase Clock for Foundry VTT v14",
   "scripts": {
-    "check": "node --check scripts/phase-clock.mjs && node --check scripts/calendar-utils.mjs",
+    "check": "node tools/check-syntax.mjs",
     "package": "node tools/package-release.mjs",
     "test": "node --test tests"
   },

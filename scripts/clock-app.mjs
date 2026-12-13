@@ -9,6 +9,7 @@ import {
   getEventsForDate,
   getPhaseAtProgress,
   getPhaseCenterProgress,
+  resolveClockPhaseClick,
   safeColor
 } from "./calendar-utils.mjs";
 import { phaseClockEngine } from "./engine.mjs";
@@ -366,10 +367,20 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( !wedge ) return;
     const index = Number(wedge.dataset.phaseIndex);
     if ( !Number.isInteger(index) || index < 0 ) return;
-    const state = phaseClockEngine.state;
-    if ( index === state.phase ) return;
-    const targetDay = index < state.phase ? state.day + 1 : state.day;
-    return this.#command(() => phaseClockEngine.setTime({ absoluteDay: targetDay, phase: index }));
+    const target = resolveClockPhaseClick(
+      phaseClockEngine.calendar,
+      phaseClockEngine.specialDays,
+      phaseClockEngine.state,
+      index
+    );
+    if ( !target ) return;
+    if ( target.missing ) {
+      ui.notifications.warn(game.i18n.localize("PHASECLOCK.Clock.PhaseMissingTomorrow"));
+    }
+    return this.#command(() => phaseClockEngine.setTime({
+      absoluteDay: target.day,
+      phase: target.phase
+    }));
   }
 
   #setupHud() {

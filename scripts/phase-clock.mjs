@@ -60,6 +60,15 @@ Hooks.once("init", () => {
     default: defaultState()
   });
 
+  game.settings.register(MODULE_ID, SETTINGS.TIME_PERMISSION, {
+    name: "Who Can Change Time",
+    hint: "Controls who may move the clock without GM approval.",
+    scope: "world",
+    config: false,
+    type: String,
+    default: "all"
+  });
+
   game.settings.register(MODULE_ID, SETTINGS.THEME, {
     name: "Phase Clock Theme",
     hint: "Client-side colors and fonts for Phase Clock windows.",
@@ -161,7 +170,7 @@ Hooks.once("ready", async () => {
     await phaseClockEngine.init();
 
     const api = {
-      version: game.modules.get(MODULE_ID)?.version ?? "0.3.0",
+      version: game.modules.get(MODULE_ID)?.version ?? "0.3.1",
       advanceTime: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
       reduceTime: (phases=1, options={}) => phaseClockEngine.reduce(phases, options),
       advancePhases: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
@@ -172,8 +181,12 @@ Hooks.once("ready", async () => {
       addEvent: (eventData, options={}) => phaseClockEngine.addEvent(eventData, options),
       setMoonPhase: (moonId, phase, options={}) => phaseClockEngine.setMoonPhase(moonId, phase, options),
       changeMoonPhase: (moonId, phase, options={}) => phaseClockEngine.setMoonPhase(moonId, phase, options),
+      getTimePermission: () => phaseClockEngine.getTimePermission(),
+      canChangeTime: (user) => phaseClockEngine.canChangeTime(user),
+      setTimePermission: (value) => phaseClockEngine.saveTimePermission(value),
       getCurrentPhase: () => phaseClockEngine.getCurrentPhase(),
       getCurrentPhases: () => phaseClockEngine.getCurrentPhases(),
+      getPhaseCountForDay: (absoluteDay) => phaseClockEngine.getPhaseCountForDay(absoluteDay),
       getCurrentSeason: () => phaseClockEngine.getCurrentSeason(),
       getPhases: () => phaseClockEngine.getCurrentPhases(),
       getMoonPhases: () => phaseClockEngine.getMoonPhases(),

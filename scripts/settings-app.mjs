@@ -1,5 +1,6 @@
 import {
   asInteger,
+  clamp,
   makeId,
   safeColor
 } from "./calendar-utils.mjs";
@@ -64,6 +65,20 @@ export function seasonThemeOptions(selected) {
     { value: "autumn", label: game.i18n.localize("PHASECLOCK.Theme.Presets.Autumn"), selected: current === "autumn" },
     { value: "winter", label: game.i18n.localize("PHASECLOCK.Theme.Presets.Winter"), selected: current === "winter" }
   ];
+}
+
+export function timePermissionOptions(selected) {
+  const current = String(selected ?? "").trim().toLowerCase();
+  const options = [
+    { value: "all", key: "All" },
+    { value: "trusted", key: "Trusted" },
+    { value: "gm", key: "GM" }
+  ];
+  return options.map(option => ({
+    value: option.value,
+    label: game.i18n.localize(`PHASECLOCK.Permissions.${option.key}`),
+    selected: option.value === current
+  }));
 }
 
 /**
@@ -144,6 +159,14 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       calendarName: calendar.name,
       startYear: calendar.startYear,
       weekdayOffset: calendar.weekdayOffset,
+      leapYear: calendar.leapYear,
+      leapMonthOptions: calendar.months.map((month, index) => ({
+        value: index,
+        name: month.name,
+        selected: index === calendar.leapYear.month
+      })),
+      timePermission: phaseClockEngine.timePermission,
+      timePermissionOptions: timePermissionOptions(phaseClockEngine.timePermission),
       weekdays: calendar.weekdays.map((name, index) => {
         const customPhases = calendar.weekdayPhases[index];
         return {
@@ -233,6 +256,11 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       const editor = row?.querySelector("[data-weekday-phase-editor]");
       editor?.toggleAttribute("hidden", !event.target.checked);
     });
+
+    const monthRows = this.element.querySelector("[data-month-rows]");
+    monthRows?.addEventListener("change", event => {
+      if ( event.target.matches("[data-month-name]") ) this.#syncLeapMonthOptions();
+    });
   }
 
   #syncMonthSeasonOptions() {
@@ -247,6 +275,21 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
         + seasons.map(season => `<option value="${escape(season.id)}">${escape(season.name)}</option>`).join("");
       select.value = seasons.some(season => season.id === current) ? current : "";
     }
+  }
+
+  #syncLeapMonthOptions() {
+    const select = this.element.querySelector("[data-leap-month]");
+    if ( !select ) return;
+    const current = select.value;
+    const months = Array.from(this.element.querySelectorAll("[data-month-rows] .pc-settings-row"))
+      .map((row, index) => ({
+        value: index,
+        name: row.querySelector("[data-month-name]")?.value?.trim()
+          || game.i18n.format("PHASECLOCK.Settings.NewMonth", { number: index + 1 })
+      }));
+    select.innerHTML = months.map(month =>
+      `<option value="${month.value}">${escape(month.name)}</option>`).join("");
+    select.value = months.some(month => String(month.value) === current) ? current : "0";
   }
 
   _onClose(options) {
@@ -301,6 +344,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       row.querySelector(".pc-season-icon-preview").style.color = SEASON_PALETTE[(count - 1) % SEASON_PALETTE.length];
     }
     this.#syncMonthSeasonOptions();
+    if ( kind === "month" ) this.#syncLeapMonthOptions();
     row.scrollIntoView({ block: "nearest" });
   }
 
@@ -390,6 +434,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
 
   static #onRemoveMonth(event, target) {
     this.#removeRow(target, ".pc-settings-row", 1, "PHASECLOCK.Settings.RowLabelMonth");
+    this.#syncLeapMonthOptions();
   }
 
   static #onRemoveWeekday(event, target) {
@@ -413,6 +458,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
 
   static #onMoveMonth(event, target) {
     this.#moveRow(target);
+    this.#syncLeapMonthOptions();
   }
 
   static #onMoveSeason(event, target) {
@@ -500,6 +546,12 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
         || game.i18n.localize("PHASECLOCK.Settings.Calendar"),
       startYear: asInteger(form.querySelector("[data-start-year]")?.value, 1),
       weekdayOffset: asInteger(form.querySelector("[data-weekday-offset]")?.value, 0),
+      leapYear: {
+        every: Math.max(0, asInteger(form.querySelector("[data-leap-every]")?.value, 0)),
+        month: clamp(asInteger(form.querySelector("[data-leap-month]")?.value, 1), 0,
+          Math.max(0, months.length - 1)),
+        days: Math.max(0, asInteger(form.querySelector("[data-leap-days]")?.value, 0))
+      },
       weekdays,
       months,
       seasons,
@@ -516,10 +568,12 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       ui.notifications.warn(game.i18n.localize("PHASECLOCK.Settings.NeedsOneOfEach"));
       return;
     }
+    const permission = form.querySelector("[data-time-permission]")?.value ?? "all";
     this.#saving = true;
     form.classList.add("pc-saving");
     try {
       await phaseClockEngine.saveCalendar(calendar);
+      await phaseClockEngine.saveTimePermission(permission);
       ui.notifications.info(game.i18n.localize("PHASECLOCK.Settings.Saved"));
       await this.render();
     }

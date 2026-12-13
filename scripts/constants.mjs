@@ -14,8 +14,11 @@ export const SETTINGS = Object.freeze({
   EVENTS: "events",
   STATE: "state",
   THEME: "theme",
-  THEME_FOR_ALL: "themeForAll"
+  THEME_FOR_ALL: "themeForAll",
+  TIME_PERMISSION: "timePermission"
 });
+
+export const TIME_PERMISSIONS = Object.freeze(["all", "trusted", "gm"]);
 
 export const THEME_PRESET_IDS = Object.freeze([
   "default",
@@ -124,15 +127,16 @@ const copy = value => JSON.parse(JSON.stringify(value));
 /**
  * The default calendar is deliberately close to the real-world Gregorian
  * calendar so the shipped American holidays fall on recognizable dates.
- * Each month is fixed-length; the Calendar Settings UI can change every
- * value below.
+ * Each month has a base length; a leap rule can add days to one month.
+ * The Calendar Settings UI can change every value below.
  */
 export const DEFAULT_CALENDAR = Object.freeze({
   id: "common-calendar",
   name: "The Common Calendar",
   startYear: 0,
-  // With fixed 365-day years, weekdayOffset 1 makes January 1st, 2000 (absolute day 730000) a Saturday.
-  weekdayOffset: 1,
+  // With leap years and weekdayOffset 5, January 1st, 2000 (absolute day
+  // 730500) is a Saturday. Leap years add one day to February every four years.
+  weekdayOffset: 5,
   weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   months: [
     { name: "January", abbr: "Jan", days: 31, season: "winter" },
@@ -148,6 +152,11 @@ export const DEFAULT_CALENDAR = Object.freeze({
     { name: "November", abbr: "Nov", days: 30, season: "autumn" },
     { name: "December", abbr: "Dec", days: 31, season: "winter" }
   ],
+  leapYear: {
+    every: 4,
+    month: 1,
+    days: 1
+  },
   seasons: DEFAULT_SEASONS,
   phases: DEFAULT_PHASES,
   // Optional per-weekday phase sequences aligned with `weekdays`. A null entry
@@ -216,10 +225,15 @@ export const DEFAULT_SPECIAL_DAYS = Object.freeze([
 ]);
 
 const DEFAULT_YEAR_LENGTH = DEFAULT_CALENDAR.months.reduce((total, month) => total + month.days, 0);
+const DEFAULT_LEAP_YEARS_BEFORE_2000 = DEFAULT_CALENDAR.leapYear.every
+  ? Math.ceil(2000 / DEFAULT_CALENDAR.leapYear.every)
+  : 0;
 
 export const DEFAULT_STATE = Object.freeze({
-  // 2000 complete calendar years after the epoch: January 1st, 2000.
-  day: DEFAULT_YEAR_LENGTH * 2000,
+  // 2000 complete calendar years after the epoch, including their leap days:
+  // January 1st, 2000.
+  day: (DEFAULT_YEAR_LENGTH * 2000)
+    + (DEFAULT_LEAP_YEARS_BEFORE_2000 * DEFAULT_CALENDAR.leapYear.days),
   phase: 0
 });
 

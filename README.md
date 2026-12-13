@@ -13,6 +13,7 @@ modules and systems.
 - GM-configurable calendar:
   - Any number of months, each with its own name, three-letter abbreviation, length,
     and season.
+  - Optional leap years: extra days added to a chosen month at a fixed interval.
   - Any number of seasons, each with a name, icon, and color.
   - Any number of weekdays, in any order.
   - Any number of day phases, with editable order, relative length, and color.
@@ -27,7 +28,11 @@ modules and systems.
   - Multiple selected phases.
   - Optional chat alarms.
   - One-time, every-X-days, weekly, monthly, and yearly repetition.
+  - Alarms still fire when a forward jump skips their phase (for example, Morning to
+    Night when an alarm was set for Day).
   - Alarm de-duplication across reloads and re-entry.
+- A GM-configurable time permission setting: everyone, trusted players and GMs, or GMs
+  only. Players without permission send a time-change request that a GM can allow or deny.
 - A client-side theme editor with presets, colors, fonts, opacity, blur, and corner radius.
   - Built-in themes: Default, Cream, Summer, Winter, Autumn, and Spring.
   - **Seasons-Auto** follows the current in-game season through each season's
@@ -96,7 +101,9 @@ The module manifest is at the repository root.
 - The previous/next phase arrows sit directly beside the current phase name and use a
   borderless, background-free style.
 - Click any phase wedge to set the clock to that phase. If the phase has already
-  passed today, the clock advances to that phase on the next day instead.
+  passed today, the clock advances to that phase on the next day instead. If that phase
+  does not exist in the next day's schedule, the clock moves to the first phase of the
+  next day and shows a warning.
 - The calendar opens at its normal size. Opening the Note panel expands the window to
   the right instead of compressing the calendar grid.
 - In a day menu, the GM can:
@@ -112,9 +119,15 @@ The module manifest is at the repository root.
 
 Open **Setup** from the calendar rail, or go to **Game Settings → Phase Clock**.
 
-The settings window controls the calendar name, start year, weekday offset, seasons
-(names, icons, and colors), months (names, abbreviations, day counts, and assigned
-season), weekdays, default phases, and moons. It also contains a current-time setter.
+The settings window controls the calendar name, start year, weekday offset, leap-year
+rule, time permission, seasons (names, icons, and colors), months (names, abbreviations,
+day counts, and assigned season), weekdays, default phases, and moons. It also contains a
+current-time setter.
+
+Leap years add a configurable number of extra days to one month at a fixed interval. Set
+the interval to `0` to disable them. The default calendar adds one day to February every
+four years. Calendars saved before leap-year rules existed stay on fixed-length years
+until the GM enables a rule, so upgrading a world does not shift its dates.
 
 Each weekday can use the default day phases or enable **Custom** weekly phases. A weekly
 sequence has its own ordered phase list, lengths, and colors. Weekly sequences do not
@@ -134,17 +147,17 @@ that assignment from any month that used it.
 Month abbreviations are limited to three characters and are used by the clock's date
 label. Full month names remain in the calendar header and long date labels.
 
-Month lengths are fixed per month. The module does not currently model leap years.
-If a special day or event refers to a month/day that no longer exists after a calendar
-change, it simply does not occur on that date.
+Month lengths are fixed per month, except for the configured leap-year extra days. If a
+special day or event refers to a month/day that no longer exists after a calendar change,
+it simply does not occur on that date. Events on a leap day occur only in leap years.
 
 A phase's length changes only the visual width of its clock wedge. Advancing or
 rewinding, whether from the clock buttons or through the API, always moves exactly one
 phase index at a time and does not scale with phase length.
 
 The default calendar starts at **year 0**, and the default current date is
-**January 1, 2000**, phase 0. The default calendar is a fixed-length Gregorian-style
-calendar with a Sunday-first week.
+**January 1, 2000**, phase 0. The default calendar is a Gregorian-style calendar with
+leap years, a Sunday-first week, and a fixed start-of-year weekday.
 
 ## Themes and appearance
 
@@ -166,6 +179,10 @@ The preset drop-down contains:
 
 Selecting any preset fills every control, so it can be used as a starting point. Changing
 a color, font, or transparency automatically switches the preset to **Custom**.
+
+Systems can also register their own presets through the API. While the YAUS system and
+Phase Clock are both active, YAUS adds its Dark, White, Transparent White, and
+Dark Transparent palettes to this list.
 
 The calendar has its own appearance controls:
 
@@ -189,10 +206,18 @@ connection.
 ## Permissions
 
 - Calendar configuration is GM-only.
+- **Who can change time?** controls normal time commands:
+  - **All** — every player can move the clock.
+  - **Trusted players and GMs** — only trusted players, assistant GMs, and GMs.
+  - **Only GMs** — players must ask a GM.
+- When a player without permission tries to change time, the requesting player's target
+  date and phase are sent to one connected GM. The GM sees a dialog naming the player and
+  can **Allow** or **Deny** the request. Allowing it moves the world clock to that exact
+  time. A denial returns an error to the requesting player.
 - The Note day menu is visible to everyone, but only the GM can edit special days and
   events in the UI.
-- Time commands, event creation through the API, and moon changes made by a non-GM are
-  relayed to a connected GM through a module socket and then written as world settings.
+- Event creation through the API and moon changes made by a non-GM are relayed to a
+  connected GM through a module socket and then written as world settings.
 - Themes are stored as a **client** setting, so each user can customize their own view.
   A GM can apply a theme for every client through the Theme window or the API. The chosen
   GM theme is stored in the world setting `themeForAll` and overrides each client's local
@@ -224,6 +249,9 @@ game.phaseClock.getCurrentPhase();
 
 game.phaseClock.getCurrentPhases();
 // Array of every phase for the current day. Exactly one has current: true.
+
+game.phaseClock.getPhaseCountForDay(absoluteDay);
+// Number of phases in that day's layout (default, weekday, or special day).
 
 game.phaseClock.getCurrentSeason();
 // { id, name, icon, color, themeSeason } for the current month's season, or null.
@@ -269,7 +297,15 @@ All time-changing methods return the resulting internal state, for example
 `{ day: 12, phase: 2 }`.
 
 If a non-GM calls one of these methods, the request is sent to a connected GM. The
-returned promise resolves after the GM has written the new state.
+returned promise resolves after the GM has written the new state. If the time permission
+setting does not allow that player to change time, the GM is asked to approve the exact
+target first.
+
+```js
+game.phaseClock.getTimePermission(); // "all", "trusted", or "gm"
+game.phaseClock.canChangeTime();     // whether the current user may move time
+await game.phaseClock.setTimePermission("trusted"); // GM only
+```
 
 ### Adding events
 
@@ -474,6 +510,11 @@ event dates using zero-based month/day indices. Public date and event methods us
 1-based months and days so they read naturally to other module authors. Each month
 stores the id of its season, so renaming a season keeps existing assignments.
 
+`calendar.leapYear` is `{ every, month, days }` with zero-based `month`. `every: 0` or
+`days: 0` disables leap years. Leap years are aligned to `calendar.startYear`; years
+before the start year keep the base month lengths. A calendar object without `leapYear`
+is treated as fixed-length, matching calendars saved before this feature existed.
+
 Default phases are configured as ordinary calendar data, while a special day stores
 its own copy of the phase list. `calendar.weekdayPhases` is an array aligned with
 `calendar.weekdays`; each entry is either `null` (use the default phases) or a complete
@@ -490,8 +531,8 @@ it from the season id or name when possible.
 The module is plain JavaScript and has no build step.
 
 ```bash
-npm test         # pure calendar math tests
-npm run check    # syntax check the main scripts
+npm test         # pure calendar math and alarm tests
+npm run check    # syntax check every .mjs file
 npm run package  # build dist/phase-clock.zip and dist/module.json for a release
 ```
 

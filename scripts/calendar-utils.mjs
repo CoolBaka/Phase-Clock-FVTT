@@ -104,6 +104,15 @@ function inferThemeSeason(id, name) {
   return SEASON_THEME_IDS.find(season => text.includes(season)) ?? "";
 }
 
+function normalizeLeapYear(raw, months) {
+  const source = (raw && typeof raw === "object") ? raw : {};
+  return {
+    every: Math.max(0, asInteger(source.every, 0)),
+    month: clamp(asInteger(source.month, 1), 0, Math.max(0, months.length - 1)),
+    days: Math.max(0, asInteger(source.days, 0))
+  };
+}
+
 function normalizeSeasons(raw) {
   const source = Array.isArray(raw) ? raw : DEFAULT_SEASONS;
   const usedIds = new Set();
@@ -193,6 +202,10 @@ export function normalizeCalendar(raw) {
     weekdayOffset,
     weekdays,
     months,
+    // Older calendars did not have a leap rule. Missing data stays disabled so
+    // an existing world's dates do not shift after an update; new worlds get
+    // the default rule from DEFAULT_CALENDAR.
+    leapYear: normalizeLeapYear(source.leapYear, months),
     seasons,
     phases,
     weekdayPhases,
@@ -218,7 +231,8 @@ export function normalizeSpecialDays(raw, calendar) {
       id,
       name: String(entry.name ?? "Special Day").trim() || "Special Day",
       month: clamp(asInteger(entry.month, 0), 0, Math.max(0, calendar.months.length - 1)),
-      day: Math.max(0, asInteger(entry.day, 0)),
+      day: Math.max(0, Math.min(asInteger(entry.day, 0),
+        Math.max(0, getMonthMaxDays(calendar, asInteger(entry.month, 0)) - 1))),
       year: entry.repeatYearly === false ? asInteger(entry.year, calendar.startYear) : null,
       repeatYearly: entry.repeatYearly !== false,
       phases
@@ -248,7 +262,8 @@ export function normalizeEvents(raw, calendar) {
       id,
       year: asInteger(event.year, calendar.startYear),
       month: clamp(asInteger(event.month, 0), 0, Math.max(0, calendar.months.length - 1)),
-      day: Math.max(0, asInteger(event.day, 0)),
+      day: Math.max(0, Math.min(asInteger(event.day, 0),
+        Math.max(0, getMonthMaxDays(calendar, asInteger(event.month, 0)) - 1))),
       name: String(event.name ?? "").trim(),
       description: String(event.description ?? "").trim(),
       phases: Array.isArray(event.phases) ? event.phases.map(String) : [],
@@ -339,13 +354,55 @@ export function normalizeTheme(raw) {
 /*  Calendar mathematics                                                      */
 /* -------------------------------------------------------------------------- */
 
-export function getYearLength(calendar) {
+export function getBaseYearLength(calendar) {
   return calendar.months.reduce((total, month) => total + month.days, 0);
 }
 
-export function getMonthStartDay(calendar, monthIndex) {
+export function isLeapYear(calendar, year) {
+  const rule = calendar.leapYear;
+  if ( !rule?.every || !(rule.days > 0) ) return false;
+  const offset = asInteger(year, calendar.startYear) - calendar.startYear;
+  // The calendar epoch is the beginning of the leap cycle. Years before the
+  // start year keep their base length so date maths stays consistent.
+  if ( offset < 0 ) return false;
+  return mod(offset, rule.every) === 0;
+}
+
+/** Largest possible length of a month, including its leap days. */
+export function getMonthMaxDays(calendar, monthIndex) {
+  const index = clamp(asInteger(monthIndex, 0), 0, Math.max(0, calendar.months.length - 1));
+  const base = calendar.months[index]?.days ?? 0;
+  const rule = calendar.leapYear;
+  return (rule?.every && rule.days > 0 && index === rule.month) ? base + rule.days : base;
+}
+
+export function getMonthDays(calendar, monthIndex, year=calendar.startYear) {
+  const index = clamp(asInteger(monthIndex, 0), 0, Math.max(0, calendar.months.length - 1));
+  const base = calendar.months[index]?.days ?? 0;
+  return (isLeapYear(calendar, year) && index === calendar.leapYear?.month)
+    ? base + calendar.leapYear.days
+    : base;
+}
+
+/** Absolute day of the first day of `year`, counting every leap day before it. */
+export function getDaysBeforeYear(calendar, year) {
+  const offset = asInteger(year, calendar.startYear) - calendar.startYear;
+  const baseLength = getBaseYearLength(calendar);
+  const rule = calendar.leapYear;
+  if ( !rule?.every || !(rule.days > 0) ) return offset * baseLength;
+  // Leap years are startYear, startYear + every, ... and only years before
+  // `year` contribute. Math.ceil also handles a partial first cycle.
+  const leapCount = offset > 0 ? Math.ceil(offset / rule.every) : 0;
+  return (offset * baseLength) + (leapCount * rule.days);
+}
+
+export function getYearLength(calendar, year=calendar.startYear) {
+  return getBaseYearLength(calendar) + (isLeapYear(calendar, year) ? calendar.leapYear.days : 0);
+}
+
+export function getMonthStartDay(calendar, monthIndex, year=calendar.startYear) {
   let total = 0;
-  for ( let i = 0; i < monthIndex; i++ ) total += calendar.months[i]?.days ?? 0;
+  for ( let i = 0; i < monthIndex; i++ ) total += getMonthDays(calendar, i, year);
   return total;
 }
 
@@ -357,16 +414,28 @@ export function getWeekdayForDate(calendar, date) {
   return getWeekday(calendar, date.absoluteDay);
 }
 
+function yearIndexForDay(calendar, day) {
+  const rule = calendar.leapYear;
+  if ( !rule?.every || !(rule.days > 0) ) return Math.floor(day / getBaseYearLength(calendar));
+
+  // Start from the average year length, then correct the small remainder.
+  const average = getBaseYearLength(calendar) + (rule.days / rule.every);
+  let yearIndex = Math.floor(day / average);
+  while ( getDaysBeforeYear(calendar, calendar.startYear + yearIndex) > day ) yearIndex--;
+  while ( getDaysBeforeYear(calendar, calendar.startYear + yearIndex + 1) <= day ) yearIndex++;
+  return yearIndex;
+}
+
 export function dateFromAbsolute(calendar, absoluteDay) {
   const day = asInteger(absoluteDay, 0);
-  const yearLength = getYearLength(calendar);
-  const yearIndex = Math.floor(day / yearLength);
-  let dayOfYear = day - (yearIndex * yearLength);
+  const yearIndex = yearIndexForDay(calendar, day);
   const year = calendar.startYear + yearIndex;
+  let dayOfYear = day - getDaysBeforeYear(calendar, year);
 
   let monthIndex = 0;
-  while ( monthIndex < calendar.months.length - 1 && dayOfYear >= calendar.months[monthIndex].days ) {
-    dayOfYear -= calendar.months[monthIndex].days;
+  while ( monthIndex < calendar.months.length - 1
+    && dayOfYear >= getMonthDays(calendar, monthIndex, year) ) {
+    dayOfYear -= getMonthDays(calendar, monthIndex, year);
     monthIndex++;
   }
 
@@ -379,7 +448,7 @@ export function dateFromAbsolute(calendar, absoluteDay) {
     absoluteDay: day,
     monthName: month.name,
     monthAbbr: month.abbr ?? month.name.slice(0, 3),
-    monthDays: month.days,
+    monthDays: getMonthDays(calendar, monthIndex, year),
     weekdayIndex,
     weekdayName: calendar.weekdays[weekdayIndex],
     weekdayAbbr: weekdayAbbreviation(calendar.weekdays[weekdayIndex])
@@ -388,9 +457,11 @@ export function dateFromAbsolute(calendar, absoluteDay) {
 
 export function dateFromParts(calendar, year, month, day) {
   const monthIndex = clamp(asInteger(month, 0), 0, Math.max(0, calendar.months.length - 1));
-  const dayIndex = clamp(asInteger(day, 0), 0, Math.max(0, calendar.months[monthIndex].days - 1));
-  const absoluteDay = ((asInteger(year, calendar.startYear) - calendar.startYear) * getYearLength(calendar))
-    + getMonthStartDay(calendar, monthIndex) + dayIndex;
+  const targetYear = asInteger(year, calendar.startYear);
+  const dayIndex = clamp(asInteger(day, 0), 0,
+    Math.max(0, getMonthDays(calendar, monthIndex, targetYear) - 1));
+  const absoluteDay = getDaysBeforeYear(calendar, targetYear)
+    + getMonthStartDay(calendar, monthIndex, targetYear) + dayIndex;
   return dateFromAbsolute(calendar, absoluteDay);
 }
 
@@ -535,6 +606,24 @@ export function advanceToNextDay(calendar, specialDays, rawState) {
   return { day: state.day + 1, phase: 0 };
 }
 
+/**
+ * Resolve a click on a clock wedge. A phase that has already passed today is
+ * requested on the next day. If the next day's schedule has fewer phases, the
+ * click falls back to its first phase and reports `missing`.
+ */
+export function resolveClockPhaseClick(calendar, specialDays, rawState, clickedIndex) {
+  const state = normalizeState(calendar, specialDays, rawState);
+  const index = asInteger(clickedIndex, -1);
+  if ( index < 0 || index === state.phase ) return null;
+
+  const targetDay = index < state.phase ? state.day + 1 : state.day;
+  const targetLayout = getPhaseLayout(calendar, specialDays, targetDay);
+  if ( targetDay !== state.day && index >= targetLayout.phases.length ) {
+    return { day: targetDay, phase: 0, missing: true };
+  }
+  return { day: targetDay, phase: index, missing: false };
+}
+
 export function getPhaseAtProgress(layout, progress) {
   const p = clamp(Number(progress), 0, 1);
   if ( p >= 1 ) {
@@ -598,7 +687,30 @@ export function buildWedges(layout, {
 
 export function buildTransition(calendar, specialDays, rawPrevious, rawNext) {
   const previous = normalizeState(calendar, specialDays, rawPrevious);
-  const next = normalizeState(calendar, specialDays, rawNext);
+  const final = normalizeState(calendar, specialDays, rawNext);
+  let next = final;
+  let capped = false;
+
+  // A jump spanning more than a year would create thousands of animation
+  // segments. Animate at most to the nearest year boundary, then let the clock
+  // snap to the real state when the animation finishes.
+  const previousDate = dateFromAbsolute(calendar, previous.day);
+  if ( Math.abs(final.day - previous.day) > getYearLength(calendar, previousDate.year) ) {
+    capped = true;
+    if ( final.day > previous.day ) {
+      next = normalizeState(calendar, specialDays, {
+        day: getDaysBeforeYear(calendar, previousDate.year + 1),
+        phase: 0
+      });
+    }
+    else {
+      next = normalizeState(calendar, specialDays, {
+        day: getDaysBeforeYear(calendar, previousDate.year),
+        phase: 0
+      });
+    }
+  }
+
   const segments = [];
 
   const addSegment = (dayIndex, from, to) => {
@@ -640,12 +752,14 @@ export function buildTransition(calendar, specialDays, rawPrevious, rawNext) {
   return {
     previous,
     next,
+    final,
+    capped,
     segments,
     totalSpan,
     duration,
-    direction: next.day === previous.day
-      ? Math.sign(next.phase - previous.phase)
-      : Math.sign(next.day - previous.day)
+    direction: final.day === previous.day
+      ? Math.sign(final.phase - previous.phase)
+      : Math.sign(final.day - previous.day)
   };
 }
 
@@ -756,12 +870,20 @@ export function getEventsForDate(calendar, events, date) {
   return events.filter(event => eventOccursOn(calendar, event, date));
 }
 
-export function getEventFireEntry(calendar, specialDays, event) {
-  const layout = getPhaseLayout(calendar, specialDays, getEventStartAbsolute(calendar, event));
+export function getFirstEventPhaseEntry(layout, event) {
   const selected = layout.entries
     .filter(entry => event.phases.includes(entry.phase.id))
     .sort((a, b) => a.index - b.index);
   return selected[0] ?? null;
+}
+
+export function getEventAlarmEntry(calendar, specialDays, event, absoluteDay, layout=null) {
+  const phaseLayout = layout ?? getPhaseLayout(calendar, specialDays, absoluteDay);
+  return getFirstEventPhaseEntry(phaseLayout, event);
+}
+
+export function getEventFireEntry(calendar, specialDays, event) {
+  return getEventAlarmEntry(calendar, specialDays, event, getEventStartAbsolute(calendar, event));
 }
 
 export function getEventPhaseNames(calendar, specialDays, event, absoluteDay) {

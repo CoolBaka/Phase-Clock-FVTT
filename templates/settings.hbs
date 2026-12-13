@@ -29,6 +29,43 @@
           <span>{{localize "PHASECLOCK.Settings.WeekLength"}}</span>
           <strong>{{localize "PHASECLOCK.Settings.WeekLengthDays" count=weekdays.length}}</strong>
         </div>
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Settings.TimePermission"}}</span>
+          <select data-time-permission>
+            {{#each timePermissionOptions}}
+              <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="pc-settings-section">
+      <header class="pc-settings-section-header">
+        <div>
+          <h3>{{localize "PHASECLOCK.Settings.LeapYears"}}</h3>
+          <p>{{localize "PHASECLOCK.Settings.LeapYearsDesc"}}</p>
+        </div>
+      </header>
+      <div class="pc-settings-grid pc-two-column">
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Settings.LeapEvery"}}</span>
+          <input type="number" data-leap-every value="{{leapYear.every}}" min="0" step="1"
+                 aria-label="{{localize 'PHASECLOCK.Settings.LeapEveryAria'}}">
+        </label>
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Settings.LeapMonth"}}</span>
+          <select data-leap-month aria-label="{{localize 'PHASECLOCK.Settings.LeapMonthAria'}}">
+            {{#each leapMonthOptions}}
+              <option value="{{value}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Settings.LeapDays"}}</span>
+          <input type="number" data-leap-days value="{{leapYear.days}}" min="0" step="1"
+                 aria-label="{{localize 'PHASECLOCK.Settings.LeapDaysAria'}}">
+        </label>
       </div>
     </section>
 
