@@ -14,6 +14,8 @@ import {
 } from "./calendar-utils.mjs";
 import { phaseClockEngine } from "./engine.mjs";
 import { moonIconHtml } from "./moon-icon.mjs";
+import { MODULE_ID, SETTINGS } from "./constants.mjs";
+import { StationTicket } from "./station-ticket.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
@@ -74,6 +76,9 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #onThemeChanged = null;
   #dragState = null;
   #onWindowResize = null;
+  #ticket = null;
+  #suppressClick = false;
+  #refreshMoons = () => this.#ticket?.refreshMoons();
 
   /* ---------------------------------------------------------------------- */
   /*  Static open/close helpers                                             */
@@ -113,7 +118,16 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /*  Rendering                                                             */
   /* ---------------------------------------------------------------------- */
 
+  _configureRenderParts(options) {
+    const parts = super._configureRenderParts(options);
+    if ( game.settings.get(MODULE_ID, SETTINGS.CLOCK_LAYOUT) !== "classic" ) {
+      parts.clock.template = "modules/phase-clock/templates/station-ticket.hbs";
+    }
+    return parts;
+  }
+
   async _prepareContext(options) {
+    if ( game.settings.get(MODULE_ID, SETTINGS.CLOCK_LAYOUT) !== "classic" ) return {};
     const snapshot = phaseClockEngine.getSnapshot();
     const center = getPhaseCenterProgress(snapshot.layout, snapshot.state.phase);
     return this.#contextForSnapshot(snapshot, center);
@@ -254,10 +268,16 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   _onRender(context, options) {
+    this.#stopDrag();
+    this.#ticket?.destroy();
+    const ticket = this.element.querySelector(".pc-ticket-frame");
+    this.element.classList.toggle("pc-compact", !!ticket);
+    this.#ticket = ticket ? new StationTicket(ticket, index => this.#selectPhase(index)) : null;
     this.#cacheElements();
     const snapshot = phaseClockEngine.getSnapshot();
     this.#applySnapshot(snapshot);
     this.element.classList.toggle("pc-animating", this.#animating || this.#busy);
+    this.#onWindowResize?.();
   }
 
   _onFirstRender(context, options) {
@@ -273,11 +293,15 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     Hooks.on("phaseClockStateChanged", this.#onStateChanged);
     Hooks.on("phaseClockDataChanged", this.#onDataChanged);
     Hooks.on("phaseClockThemeChanged", this.#onThemeChanged);
+    Hooks.on("phaseClockTrackedMoonChanged", this.#refreshMoons);
     this.#setupHud();
     updateToggleButtons(true);
   }
 
   _onClose(options) {
+    Hooks.off("phaseClockTrackedMoonChanged", this.#refreshMoons);
+    this.#ticket?.destroy();
+    this.#ticket = null;
     if ( this.#onStateChanged ) Hooks.off("phaseClockStateChanged", this.#onStateChanged);
     if ( this.#onDataChanged ) Hooks.off("phaseClockDataChanged", this.#onDataChanged);
     if ( this.#onThemeChanged ) Hooks.off("phaseClockThemeChanged", this.#onThemeChanged);
@@ -308,47 +332,89 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* ---------------------------------------------------------------------- */
 
   #onDragStart = event => {
-    if ( event.button !== 0 ) return;
-    if ( event.target.closest("button, a, input, select, textarea") ) return;
+    if ( event.button !== 0 || this.#dragState || event.isPrimary === false ) return;
+    this.#suppressClick = false;
+    if ( event.target.closest(".st-popup") ) return;
+    const button = event.target.closest("button, a, input, select, textarea");
+    if ( button && !button.matches(".st-key, .st-marker, .st-hand, .st-moons") ) return;
+    const scrub = !!button?.matches(".st-hand");
+    if ( scrub && (this.#busy || this.#animating) ) return;
     const rect = this.element.getBoundingClientRect();
     this.#dragState = {
-      dx: event.clientX - rect.left,
-      dy: event.clientY - rect.top,
-      startX: event.clientX,
-      startY: event.clientY,
-      moved: false,
-      origin: event.target
+      id: event.pointerId, scrub, origin: event.target, moved: false,
+      left: rect.left, top: rect.top, startX: event.clientX, startY: event.clientY
     };
-    this.element.classList.add("dragging");
-    document.body.classList.add("pc-hud-dragging");
+    window.addEventListener("keydown", this.#cancelDrag, true);
+    window.addEventListener("blur", this.#stopDrag);
     window.addEventListener("pointermove", this.#onDragMove, { passive: false });
-    window.addEventListener("pointerup", this.#onDragEnd, { once: true });
-    window.addEventListener("pointercancel", this.#onDragEnd, { once: true });
+    window.addEventListener("pointerup", this.#onDragEnd);
+    window.addEventListener("pointercancel", this.#onDragEnd);
+    if ( button ) button.setPointerCapture(event.pointerId);
     event.preventDefault();
+  };
+
+  #cancelDrag = event => {
+    if ( event.key === "Escape" ) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.#stopDrag();
+    }
+  };
+
+  // Suppress the native click following a drag, including pointer capture.
+  #guardClick = event => {
+    if ( event.detail && this.#suppressClick ) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
   };
 
   #onDragMove = event => {
-    if ( !this.#dragState ) return;
-    if ( !this.#dragState.moved ) {
-      const distance = Math.hypot(event.clientX - this.#dragState.startX, event.clientY - this.#dragState.startY);
-      if ( distance > 4 ) this.#dragState.moved = true;
+    const drag = this.#dragState;
+    if ( !drag || drag.id !== event.pointerId ) return;
+    const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
+    if ( !drag.moved ) {
+      if ( Math.hypot(dx, dy) <= 4 ) return;
+      drag.moved = true;
+      if ( !drag.scrub ) {
+        this.element.classList.add("dragging");
+        document.body.classList.add("pc-hud-dragging");
+      }
     }
-    this.#applyHudPosition(
-      event.clientX - this.#dragState.dx,
-      event.clientY - this.#dragState.dy
-    );
     event.preventDefault();
+    if ( drag.scrub ) return this.#ticket?.preview(event.clientX);
+    this.#applyHudPosition(drag.left + dx, drag.top + dy);
   };
 
-  #onDragEnd = event => {
+  #stopDrag = () => {
     if ( !this.#dragState ) return;
-    const { moved, origin } = this.#dragState;
+    this.#suppressClick = true;
+    if ( this.#dragState.scrub ) this.#ticket?.endPreview();
+    this.#clearDrag();
+  };
+
+  #clearDrag() {
+    window.removeEventListener("keydown", this.#cancelDrag, true);
+    window.removeEventListener("blur", this.#stopDrag);
     window.removeEventListener("pointermove", this.#onDragMove);
     window.removeEventListener("pointerup", this.#onDragEnd);
     window.removeEventListener("pointercancel", this.#onDragEnd);
     this.element?.classList.remove("dragging");
     document.body.classList.remove("pc-hud-dragging");
     this.#dragState = null;
+  }
+
+  #onDragEnd = event => {
+    if ( this.#dragState?.id !== event.pointerId ) return;
+    const { moved, origin, scrub } = this.#dragState;
+    this.#clearDrag();
+    this.#suppressClick = moved || event.type === "pointercancel";
+    if ( scrub ) return this.#ticket?.endPreview(event);
+    if ( !moved ) {
+      const wedge = origin.closest(".pc-wedge");
+      if ( wedge && event.type === "pointerup" ) this.#selectPhase(Number(wedge.dataset.phaseIndex));
+      return;
+    }
     try {
       localStorage.setItem("phase-clock:hud-position", JSON.stringify({
         left: Number.parseFloat(this.element.style.left) || 0,
@@ -358,15 +424,10 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     catch {
       // A browser without local storage can still use the clock this session.
     }
-    if ( !moved && event.type === "pointerup" ) {
-      this.#selectWedge(origin?.closest?.(".pc-wedge"));
-    }
   };
 
-  #selectWedge(wedge) {
-    if ( !wedge ) return;
-    const index = Number(wedge.dataset.phaseIndex);
-    if ( !Number.isInteger(index) || index < 0 ) return;
+  #selectPhase(index) {
+    if ( this.#animating || this.#busy || !Number.isInteger(index) || index < 0 ) return;
     const target = resolveClockPhaseClick(
       phaseClockEngine.calendar,
       phaseClockEngine.specialDays,
@@ -385,6 +446,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #setupHud() {
     this.element.addEventListener("pointerdown", this.#onDragStart);
+    this.element.addEventListener("click", this.#guardClick, true);
     this.#onWindowResize = () => this.#applyHudPosition(
       Number.parseFloat(this.element.style.left) || 96,
       Number.parseFloat(this.element.style.top) || 96
@@ -407,11 +469,8 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #teardownHud() {
     this.element?.removeEventListener("pointerdown", this.#onDragStart);
     if ( this.#onWindowResize ) window.removeEventListener("resize", this.#onWindowResize);
-    window.removeEventListener("pointermove", this.#onDragMove);
-    window.removeEventListener("pointerup", this.#onDragEnd);
-    window.removeEventListener("pointercancel", this.#onDragEnd);
-    this.#dragState = null;
-    document.body.classList.remove("pc-hud-dragging");
+    this.element?.removeEventListener("click", this.#guardClick, true);
+    this.#stopDrag();
   }
 
   #applyHudPosition(left, top) {
@@ -430,6 +489,12 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* ---------------------------------------------------------------------- */
 
   #applySnapshot(snapshot) {
+    if ( this.#ticket ) {
+      this.#ticket.showDay(snapshot);
+      this.#ticket.showPhase(snapshot.phaseIndex);
+      this.#ticket.setPointer(snapshot.dayFraction);
+      return;
+    }
     if ( !this.#wedgesElement ) return;
     const layout = snapshot.layout;
     this.#renderDial(layout, snapshot.phaseIndex);
@@ -465,6 +530,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   #setPointer(progress, hidden=false) {
+    if ( this.#ticket ) return this.#ticket.setPointer(progress, hidden);
     if ( !this.#pointerElement ) return;
     this.#pointerElement.setAttribute("transform", `rotate(${pointerRotation(progress).toFixed(3)} ${GEOMETRY.cx} ${GEOMETRY.cy})`);
     this.#pointerElement.classList.toggle("hidden", hidden);
@@ -491,11 +557,13 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #handleStateChanged({ previous, current }) {
     if ( !this.rendered ) return;
     if ( !previous || !current ) return;
+    this.#stopDrag();
 
     const calendar = phaseClockEngine.calendar;
     const specialDays = phaseClockEngine.specialDays;
     const transition = buildTransition(calendar, specialDays, previous, current);
-    if ( transition.totalSpan <= 0 ) {
+    if ( transition.totalSpan <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches ) {
+      this.#cancelAnimation();
       this.#applySnapshot(phaseClockEngine.getSnapshot());
       return;
     }
@@ -548,15 +616,27 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( segmentIndex !== this.#segmentIndex ) {
       if ( this.#segmentIndex >= 0 ) this.#hidePointerUntil = now + 90;
       this.#segmentIndex = segmentIndex;
-      this.#renderDial(segment.layout, -1);
-      this.#setDate(segment.dayIndex);
-      this.#renderPhaseEvents(segment.dayIndex, segment.layout);
+      if ( this.#ticket ) {
+        this.#activePhaseIndex = -1;
+        this.#ticket.showDay(phaseClockEngine.getSnapshot(), segment.layout);
+      }
+      else {
+        this.#renderDial(segment.layout, -1);
+        this.#setDate(segment.dayIndex);
+        this.#renderPhaseEvents(segment.dayIndex, segment.layout);
+      }
     }
 
     const entry = getPhaseAtProgress(segment.layout, progress);
     if ( entry?.index !== this.#activePhaseIndex ) {
-      this.#setActivePhase(entry?.index ?? 0);
-      if ( entry?.phase ) this.#setPhase(entry.phase);
+      if ( this.#ticket ) {
+        this.#activePhaseIndex = entry?.index ?? 0;
+        this.#ticket.showPhase(this.#activePhaseIndex);
+      }
+      else {
+        this.#setActivePhase(entry?.index ?? 0);
+        if ( entry?.phase ) this.#setPhase(entry.phase);
+      }
     }
 
     this.#setPointer(progress, now < this.#hidePointerUntil);

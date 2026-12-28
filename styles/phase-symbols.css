@@ -1,0 +1,78 @@
+svg.pc-phase-symbol {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  pointer-events: none;
+}
+
+.pc-phase-number {
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.pc-phase-columns > i { text-align: center; }
+.pc-phase-row [data-phase-name] { min-width: 0; }
+
+.application :is([data-symbol-rows], .pc-symbol-palette) {
+  --symbol-ink: var(--ed-ink, var(--pc-text));
+  --symbol-paper: var(--ed-bright, var(--pc-panel));
+  --symbol-accent: var(--ed-green, var(--pc-accent));
+  --symbol-rule: var(--ed-rule, var(--pc-border));
+}
+
+.application [data-symbol-rows] [data-phase-symbol],
+.application [data-editor] [data-row] [data-phase-symbol],
+.application .pc-symbol-palette button,
+.application [data-editor] .pc-symbol-palette button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--symbol-accent);
+  border: 1px solid color-mix(in srgb, var(--symbol-rule) 70%, transparent);
+  border-radius: 3px;
+  background: var(--symbol-paper);
+  box-shadow: none;
+  cursor: pointer;
+
+  & .pc-phase-number { font: bold 13px/1 var(--font-primary, sans-serif); }
+  &:is(:hover, :focus-visible, [aria-expanded=true], [aria-pressed=true]) {
+    background: color-mix(in srgb, var(--symbol-accent) 15%, var(--symbol-paper));
+    border-color: var(--symbol-accent);
+    color: var(--symbol-accent);
+  }
+  &:focus-visible { outline: 2px solid var(--symbol-accent); outline-offset: 1px; }
+  &[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--symbol-accent); }
+}
+
+.application .pc-symbol-palette {
+  position: fixed;
+  margin: 0;
+  padding: 9px;
+  width: min(250px, 100vw - 16px);
+  height: auto;
+  max-height: calc(100vh - 16px);
+  inset: auto;
+  color: var(--symbol-ink);
+  border: 1px solid var(--symbol-rule);
+  border-radius: 5px;
+  background: var(--symbol-paper);
+  box-shadow: 0 4px 18px #0006;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+
+  &:popover-open { display: grid; }
+  & button[type=button] { height: 33px; font-size: 18px; }
+  & button[value=number] {
+    grid-column: 1 / -1;
+    gap: 8px;
+    font: 13px/1.2 var(--font-primary, sans-serif);
+  }
+}

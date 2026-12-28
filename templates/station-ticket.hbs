@@ -1,0 +1,40 @@
+<div class="pc-ticket-frame">
+  <div class="pc-ticket">
+    <span class="st-grip" aria-hidden="true"><i class="fa-solid fa-grip"></i></span>
+    <button class="st-date" type="button" data-action="openCalendar">
+      <span class="st-week"><i data-season></i><span data-weekday></span></span>
+      <span class="st-day" data-day></span>
+      <span data-month></span>
+    </button>
+    <div class="st-slip">
+      <div class="st-header">
+        <div class="st-runner">
+          <button type="button" class="st-step" data-action="decrease"
+                  data-tooltip="{{localize 'PHASECLOCK.Clock.PreviousPhase'}}"
+                  aria-label="{{localize 'PHASECLOCK.Clock.PreviousPhase'}}"><i class="fa-solid fa-chevron-left"></i></button>
+          <button type="button" class="st-name" data-ticket="current" aria-haspopup="dialog">
+            <span data-stamp></span><span data-name></span>
+          </button>
+          <button type="button" class="st-step" data-action="increase"
+                  data-tooltip="{{localize 'PHASECLOCK.Clock.NextPhase'}}"
+                  aria-label="{{localize 'PHASECLOCK.Clock.NextPhase'}}"><i class="fa-solid fa-chevron-right"></i></button>
+        </div>
+        <span class="st-art" aria-hidden="true"></span>
+      </div>
+      <div class="st-rail">
+        <div class="st-slots"></div>
+        <button type="button" class="st-hand" data-ticket="schedule" aria-haspopup="dialog"
+                data-tooltip="{{localize 'PHASECLOCK.Ticket.Pointer'}}"
+                aria-label="{{localize 'PHASECLOCK.Ticket.Pointer'}}"></button>
+      </div>
+    </div>
+    <div class="st-stub">
+      <button type="button" class="st-moons" data-ticket="moons" aria-haspopup="dialog"></button>
+      <button type="button" class="st-notes" data-ticket="events" aria-haspopup="dialog">
+        <i class="fa-regular fa-note-sticky"></i><b></b>
+      </button>
+    </div>
+    <span class="st-preview" hidden></span>
+  </div>
+  <div class="st-popup" popover="auto" role="dialog"></div>
+</div>

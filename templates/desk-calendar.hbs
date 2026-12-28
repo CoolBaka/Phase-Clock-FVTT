@@ -1,0 +1,214 @@
+{{#*inline "deskEvents"}}
+  <div class="dc-events">
+    {{#each panel.events}}
+      <details data-sync="event-{{../panel.selectedAbsolute}}-{{../location}}-{{id}}">
+        <summary title="{{tooltip}}">
+          <i class="dc-dot" {{#if color}}style="background:{{color}}"{{/if}}></i>
+          <strong>{{displayName}}</strong>
+          {{#if isRecurring}}<i class="fa-solid fa-repeat" title="{{repeatLabel}}"></i>{{/if}}
+          {{#if alarm}}<i class="fa-regular fa-bell dc-rust" title="{{localize "PHASECLOCK.Desk.ChatAlarm"}}"></i>{{/if}}
+          <span>{{phaseLabel}}</span>
+          <i class="fa-solid fa-angle-down"></i>
+        </summary>
+        <div class="dc-description">
+          <b>{{displayName}}</b>
+          <div>{{phaseLabel}} · {{repeatLabel}}{{#if alarm}} · {{localize "PHASECLOCK.Desk.ChatAlarm"}}{{/if}}</div>
+          {{#if description}}<p>{{description}}</p>{{/if}}
+          {{#if ../isGM}}
+            <div class="dc-buttons">
+              <button type="button" data-action="editEvent" data-event-id="{{id}}"><i class="fa-solid fa-pen"></i> {{localize "PHASECLOCK.Calendar.EditEvent"}}</button>
+              <button type="button" data-action="deleteEvent" data-event-id="{{id}}" class="dc-rust"><i class="fa-solid fa-trash"></i> {{localize "PHASECLOCK.Calendar.DeleteEvent"}}</button>
+            </div>
+          {{/if}}
+        </div>
+      </details>
+    {{else}}
+      <p class="dc-empty">{{localize "PHASECLOCK.Calendar.NoEvents"}}</p>
+    {{/each}}
+  </div>
+{{/inline}}
+
+{{#*inline "editDay"}}
+  <button type="button" data-action="editDay" title="{{localize "PHASECLOCK.DeskEditor.Title"}}" {{#unless hasSelection}}disabled{{/unless}}>
+    <i class="fa-solid fa-pen"></i> <span>{{localize "PHASECLOCK.DeskEditor.Title"}}</span>
+  </button>
+{{/inline}}
+{{#*inline "addEvent"}}
+  <button type="button" class="dc-outline" data-action="newEvent"><i class="fa-solid fa-plus"></i> {{localize "PHASECLOCK.Desk.Add"}}</button>
+{{/inline}}
+{{#*inline "phaseBar"}}
+  <span class="dc-bar">
+    {{#each panel.specialPhases}}
+      <span style="flex:{{length}};background:{{color}}" title="{{name}} × {{length}}"></span>
+    {{/each}}
+  </span>
+{{/inline}}
+
+<div class="pc-desk" style="--cols:{{weekLength}}; --rows:{{rows}}; --cell:{{rowHeight}}px">
+  <div class="dc-page" {{#if modal}}inert{{/if}}>
+    <header class="dc-head">
+      {{#if art}}<img class="dc-scene" src="{{art}}" alt="" draggable="false">{{/if}}
+      <div class="dc-brand" title="{{localize "PHASECLOCK.Desk.Drag"}}"><i class="fa-solid fa-compass"></i> <span>{{calendarName}}</span></div>
+      <div class="dc-nav">
+        <h2 title="{{monthName}} {{year}}" aria-live="polite">{{monthName}} <span>{{year}}</span></h2>
+        <button type="button" class="dc-outline" data-action="prevMonth" aria-label="{{localize "PHASECLOCK.Calendar.PreviousMonth"}}"><i class="fa-solid fa-chevron-left"></i></button>
+        <button type="button" class="dc-outline" data-action="nextMonth" aria-label="{{localize "PHASECLOCK.Calendar.NextMonth"}}"><i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+      <div class="dc-links">
+        <label {{#if season}}style="--season:{{season.color}}"{{/if}} title="{{localize "PHASECLOCK.Desk.Season"}}">
+          {{#if season}}<i class="{{season.icon}}"></i>{{else}}<i class="fa-solid fa-compass"></i>{{/if}}
+          <select data-season aria-label="{{localize "PHASECLOCK.Desk.Season"}}">
+            {{#each choices}}<option value="{{index}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+          </select><i class="fa-solid fa-chevron-down"></i>
+        </label>
+        <span>·</span>
+        <button type="button" data-action="today" title="{{todayLong}} · {{currentPhase}}"><i class="fa-solid fa-clock"></i> <span>{{localize "PHASECLOCK.Desk.Today"}} · {{today}}</span></button>
+        {{#if showReturn}}
+          <button type="button" class="dc-rust" data-action="back" title="{{localize "PHASECLOCK.Desk.Back"}} · {{panel.selectedLabel}}"><i class="fa-solid fa-reply"></i> <span>{{target}}</span></button>
+        {{/if}}
+      </div>
+      <button type="button" class="dc-x" data-action="close" aria-label="{{localize "PHASECLOCK.Common.Close"}}"><i class="fa-solid fa-xmark"></i></button>
+    </header>
+
+    <div class="dc-content {{#if dayPanelOpen}}dc-open{{/if}}">
+      <div class="dc-month" data-month="{{year}}-{{monthIndex}}">
+        <div class="dc-week">
+          {{#each headers}}<span title="{{name}}" {{#if weekend}}class="dc-rust"{{/if}}>{{short}}</span>{{/each}}
+        </div>
+        <div class="dc-grid" role="group" aria-label="{{monthName}} {{year}}">
+          {{#each cells}}
+            <div class="dc-day {{classes}} {{#if weekend}}dc-weekend{{/if}}">
+              <button type="button" class="dc-date" data-action="selectDay" data-absolute-day="{{absoluteDay}}"
+                      aria-pressed="{{selected}}" {{#if current}}aria-current="date"{{/if}} title="{{title}}" aria-label="{{title}}">
+                <span class="dc-number">{{day}}{{#if current}}<svg class="inkring" viewBox="0 0 34 27" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6" d="M25 3C15-1 2 5 2 15S17 28 26 22C36 15 33 0 17 2M29 5Q17-2 6 7"/></svg>{{/if}}</span>
+                {{#if specialName}}<span class="dc-line dc-gold" title="{{specialTooltip}}"><i class="fa-solid fa-star"></i> <span>{{specialName}}</span></span>{{/if}}
+                {{#if weeklySchedule}}<span class="dc-line dc-blue" title="{{weeklyTooltip}}"><i class="fa-solid fa-calendar-week"></i> <span>{{localize "PHASECLOCK.Desk.Weekly"}}</span></span>{{/if}}
+                {{#each preview}}
+                  <span class="dc-line" title="{{tooltip}}">
+                    {{#if alarm}}<i class="fa-regular fa-bell dc-rust"></i>{{else}}<i class="dc-dot"></i>{{/if}}<span>{{displayName}}</span>
+                  </span>
+                {{/each}}
+              </button>
+              {{#if moons.length}}
+                <button type="button" class="dc-probe" data-action="moons" data-absolute-day="{{absoluteDay}}" aria-label="{{localize "PHASECLOCK.Desk.Moons"}} · {{title}}" aria-haspopup="dialog">
+                  {{#each moons}}{{{icon}}}{{/each}}
+                </button>
+              {{/if}}
+              {{#if extra}}
+                <button type="button" class="dc-more" data-action="more" data-absolute-day="{{absoluteDay}}" title="{{title}}" aria-haspopup="dialog">+{{extra}} <span>{{localize "PHASECLOCK.Desk.More"}}</span></button>
+              {{/if}}
+            </div>
+          {{/each}}
+        </div>
+        <div class="dc-key">
+          <span><i class="dc-ring"></i>{{localize "PHASECLOCK.Desk.Today"}}</span><span><i class="dc-dot"></i>{{localize "PHASECLOCK.Desk.Event"}}</span>
+          <span><i class="fa-regular fa-bell dc-rust"></i>{{localize "PHASECLOCK.Common.Alarm"}}</span>
+          <span><i class="fa-solid fa-star dc-gold"></i>{{localize "PHASECLOCK.Calendar.SpecialDay"}}</span>
+          <span><i class="fa-solid fa-calendar-week dc-blue"></i>{{localize "PHASECLOCK.Desk.Weekly"}}</span>
+          {{#if compact}}<button type="button" data-action="moons" title="{{localize "PHASECLOCK.Desk.Track"}}">{{{focusMoon.icon}}}<span>{{focusMoon.name}}</span><i class="fa-solid fa-angle-down"></i></button>{{/if}}
+        </div>
+      </div>
+
+      {{#if dayPanelOpen}}
+        <aside class="dc-notes" data-day="{{panel.selectedAbsolute}}">
+          <svg class="clip" viewBox="0 0 24 46" aria-hidden="true"><path d="M17 31V11a5 5 0 0 0-10 0v24a7 7 0 0 0 14 0V10a9 9 0 0 0-18 0v16" stroke="#76674d" fill="none" stroke-width="2.2" stroke-linecap="round"/><path d="M17 31V11a5 5 0 0 0-10 0v24a7 7 0 0 0 14 0V10a9 9 0 0 0-18 0v16" stroke="#fdf2d5" fill="none" stroke-width=".6" transform="translate(-.6,-.6)"/></svg>
+          <div class="dc-heading">
+            <b>{{panel.selectedOrdinal}}</b>
+            <div><strong>{{panel.selectedWeekday}}</strong><span>{{panel.selectedMonth}} {{panel.selectedYear}}</span></div>
+            <button type="button" data-action="closeDayPanel" aria-label="{{localize "PHASECLOCK.Calendar.CloseDayMenu"}}"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          {{#if hasMoons}}
+            <div class="dc-lunar">
+              <button type="button" data-action="moons" title="{{focusMoon.tooltip}}" class="dc-focus">
+                {{{focusMoon.icon}}}<span><b>{{focusMoon.name}}</b> · {{focusMoon.phase}}</span>
+                <span>{{focusMoon.percent}}%</span>
+                {{#if moonStrip.length}}<span>{{localize "PHASECLOCK.Desk.All"}} {{moonCount}}</span>{{/if}} <i class="fa-solid fa-angle-right"></i>
+              </button>
+              {{#if moonStrip.length}}
+                <div class="dc-strip">
+                  {{#each moonStrip}}
+                    <button type="button" data-action="track" data-moon-id="{{id}}" aria-pressed="{{tracked}}" aria-label="{{tooltip}}" title="{{tooltip}}">{{{icon}}}</button>
+                  {{/each}}
+                </div>
+              {{/if}}
+            </div>
+          {{/if}}
+          <div class="dc-source" title="{{panel.schedule.label}}">
+            <button type="button" data-action="phases">
+              <i class="{{panel.schedule.icon}}"></i>
+              <span>{{#if panel.special.checked}}{{panel.special.name}}{{#if panel.special.repeatYearly}} · {{localize "PHASECLOCK.Calendar.RepeatYearly"}}{{/if}}{{else}}{{localize "PHASECLOCK.Calendar.OrdinaryDay"}}{{#if panel.schedule.weekly}} · {{localize "PHASECLOCK.Desk.Weekly"}}{{/if}}{{/if}}</span>
+            </button>
+            {{#if isGM}}<button type="button" data-action="editDay" aria-label="{{localize "PHASECLOCK.DeskEditor.Title"}}" title="{{localize "PHASECLOCK.DeskEditor.Title"}}"><i class="fa-solid fa-pen"></i></button>{{/if}}
+            <button type="button" data-action="phases">{{panel.specialPhases.length}} {{phaseUnit}} <i class="fa-solid fa-angle-down"></i></button>
+          </div>
+          <button type="button" class="dc-phases" data-action="phases" aria-label="{{localize "PHASECLOCK.Calendar.PhasesForDay"}}">{{> phaseBar}}</button>
+          <div class="dc-event-head">
+            <button type="button" data-action="agenda" aria-haspopup="dialog"><strong>{{localize "PHASECLOCK.Calendar.Events"}}</strong> ({{panel.events.length}}) <i class="fa-solid fa-expand"></i></button>
+            {{#if isGM}}{{> addEvent}}{{/if}}
+          </div>
+          {{> deskEvents location="notes"}}
+        </aside>
+      {{/if}}
+    </div>
+
+    <nav class="dc-tools" aria-label="{{localize "PHASECLOCK.Calendar.CalendarActions"}}">
+      <button type="button" data-action="toggleDayPanel" {{#if noteDisabled}}disabled{{/if}} aria-pressed="{{dayPanelOpen}}" title="{{localize "PHASECLOCK.Desk.Notes"}}"><i class="fa-solid fa-note-sticky"></i> <span>{{localize "PHASECLOCK.Desk.Notes"}}</span></button>
+      {{#if isGM}}{{> editDay}}{{/if}}
+      <button type="button" data-action="openTheme" title="{{localize "PHASECLOCK.Calendar.ThemeSettingsTooltip"}}" aria-label="{{localize "PHASECLOCK.Calendar.RailTheme"}}"><i class="fa-solid fa-palette"></i></button>
+      {{#if isGM}}<button type="button" data-action="openSettings" title="{{localize "PHASECLOCK.Calendar.CalendarSettingsTooltip"}}" aria-label="{{localize "PHASECLOCK.Calendar.RailSetup"}}"><i class="fa-solid fa-gear"></i></button>{{/if}}
+      {{#if hasSelection}}
+        <button type="button" class="dc-target" data-action="clear" title="{{localize "PHASECLOCK.Desk.Clear"}} · {{panel.selectedLabel}} · {{firstPhase}}"><span>{{target}} · {{firstPhase}}</span> <i class="fa-solid fa-xmark"></i></button>
+      {{else}}
+        <span class="dc-target">{{localize "PHASECLOCK.Desk.Select"}}</span>
+      {{/if}}
+      <button type="button" class="dc-primary" data-action="move" {{#if hourglassDisabled}}disabled{{/if}} {{#if moving}}disabled{{/if}} title="{{hourglassTooltip}}">
+        {{#if moving}}<i class="fa-solid fa-spinner"></i> {{localize "PHASECLOCK.Desk.Waiting"}}{{else}}<i class="fa-solid fa-hourglass-half"></i> {{moveLabel}}{{/if}}
+      </button>
+    </nav>
+  </div>
+
+  {{#if modal}}
+    <div class="dc-shade">
+      <button type="button" data-action="dismiss" aria-label="{{localize "PHASECLOCK.Common.Close"}}" tabindex="-1"></button>
+      <section class="dc-dialog" role="dialog" aria-modal="true" aria-labelledby="dc-dialog-title" tabindex="-1">
+        <button type="button" class="dc-x" data-action="dismiss" aria-label="{{localize "PHASECLOCK.Common.Close"}}"><i class="fa-solid fa-xmark"></i></button>
+        <h3 id="dc-dialog-title">
+          {{#if modal.moons}}{{localize "PHASECLOCK.Desk.Track"}}{{/if}}
+          {{#if modal.phases}}{{panel.schedule.label}}{{/if}}
+          {{#if modal.agenda}}{{localize "PHASECLOCK.Calendar.Events"}} ({{panel.events.length}}){{/if}}
+          {{#if modal.move}}{{moveLabel}}{{/if}}
+        </h3>
+        {{#if modal.move}}
+          <p>{{todayLong}} · {{currentPhase}}</p>
+          <p><i class="fa-solid fa-arrow-right"></i> <b>{{modal.date}} · {{firstPhase}}</b></p>
+          {{#if request}}<p>{{localize "PHASECLOCK.Desk.Approval"}}</p>{{/if}}
+          <div class="dc-buttons">
+            <button type="button" data-action="dismiss">{{localize "PHASECLOCK.Common.Cancel"}}</button>
+            <button type="button" class="dc-primary" data-action="jumpToSelected"><i class="fa-solid fa-hourglass-half"></i> {{moveLabel}}</button>
+          </div>
+        {{else}}
+          <p>{{modal.date}}</p>
+        {{/if}}
+        {{#if modal.moons}}
+          {{#each modal.list}}
+            <button type="button" data-action="track" data-moon-id="{{id}}" class="dc-item" aria-pressed="{{tracked}}">
+              {{{icon}}}<b>{{name}}</b><span>{{phase}}</span><span>{{percent}}%</span>
+            </button>
+          {{/each}}
+        {{/if}}
+        {{#if modal.phases}}
+          {{> phaseBar}}
+          {{#each panel.specialPhases}}
+            <div class="dc-item"><i class="dc-dot" style="background:{{color}}"></i><b>{{name}}</b><span>× {{length}}</span></div>
+          {{/each}}
+        {{/if}}
+        {{#if modal.agenda}}{{> deskEvents location="agenda"}}{{/if}}
+        {{#if isGM}}
+          {{#unless modal.move}}{{#unless modal.moons}}
+            <div class="dc-buttons">{{> editDay}}{{#if modal.agenda}}{{> addEvent}}{{/if}}</div>
+          {{/unless}}{{/unless}}
+        {{/if}}
+      </section>
+    </div>
+  {{/if}}
+</div>

@@ -1,0 +1,29 @@
+<section class="pc-bench" data-bench>
+  <header class="cb-mast" data-bench-handle>
+    <div class="cb-art" data-bench-art></div>
+    <div class="cb-caption"><i class="fa-regular fa-compass"></i> Phase Clock <span>/</span> {{localize "PHASECLOCK.Calendar.RailSetup"}}</div>
+    <div class="cb-window-buttons">
+      <button type="button" data-bench-command="minimize" aria-label="{{localize 'PHASECLOCK.Bench.Minimize'}}"><i class="fa-solid fa-minus"></i></button>
+      <button type="button" data-bench-command="close" aria-label="{{localize 'PHASECLOCK.Common.Close'}}"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <h1 data-bench-name></h1>
+    <button type="button" class="cb-stamp" data-bench-command="time">
+      <i class="fa-regular fa-clock"></i><span data-bench-date></span>
+    </button>
+  </header>
+  <nav class="cb-tabs" aria-label="{{localize 'PHASECLOCK.Settings.WindowTitle'}}">
+    {{#each benchTabs}}
+      <button type="button" data-bench-command="tab" data-section="{{key}}">
+        <i class="{{icon}}"></i><span>{{name}}</span>{{#if moons}}<small data-bench-moons></small>{{/if}}
+      </button>
+    {{/each}}
+  </nav>
+  <div class="cb-scroll"><div class="cb-panel"></div></div>
+  <footer class="cb-foot">
+    <span class="cb-status" role="status"><i class="fa-solid fa-users"></i><span></span></span>
+    <button type="button" data-bench-command="discard" hidden>{{localize "PHASECLOCK.Bench.Discard"}}</button>
+    <button type="button" class="cb-primary" data-bench-command="save">
+      <i class="fa-regular fa-floppy-disk"></i>{{localize "PHASECLOCK.Settings.SaveSettings"}}
+    </button>
+  </footer>
+</section>

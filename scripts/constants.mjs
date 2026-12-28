@@ -10,6 +10,9 @@ export const SOCKET_CHANNEL = `module.${MODULE_ID}`;
 
 export const SETTINGS = Object.freeze({
   CALENDAR: "calendar",
+  CALENDAR_LAYOUT: "calendarLayout",
+  CLOCK_LAYOUT: "clockLayout",
+  SETUP_LAYOUT: "setupLayout",
   SPECIAL_DAYS: "specialDays",
   EVENTS: "events",
   STATE: "state",
@@ -19,6 +22,28 @@ export const SETTINGS = Object.freeze({
 });
 
 export const TIME_PERMISSIONS = Object.freeze(["all", "trusted", "gm"]);
+
+// Client layouts stay separate from colors shared through themeForAll.
+export const CALENDAR_LAYOUTS = Object.freeze({
+  desk: "PHASECLOCK.Layout.Desk",
+  "desk-themed": "PHASECLOCK.Layout.DeskThemed",
+  classic: "PHASECLOCK.Layout.Classic"
+});
+
+export const CLOCK_LAYOUTS = Object.freeze({
+  compact: "PHASECLOCK.Layout.Compact",
+  classic: "PHASECLOCK.Layout.Classic"
+});
+
+export const SETUP_LAYOUTS = Object.freeze({
+  BENCH: "bench",
+  CLASSIC: "classic"
+});
+
+export const SETUP_LAYOUT_CHOICES = Object.freeze({
+  [SETUP_LAYOUTS.BENCH]: "PHASECLOCK.Layout.Bench",
+  [SETUP_LAYOUTS.CLASSIC]: "PHASECLOCK.Layout.Classic"
+});
 
 export const THEME_PRESET_IDS = Object.freeze([
   "default",
@@ -108,19 +133,23 @@ export const MOON_PHASE_NAMES = Object.freeze([
 ]);
 
 const DEFAULT_PHASES = [
-  { id: "morning", name: "Morning", length: 1, color: PHASE_PALETTE[0] },
-  { id: "day", name: "Day", length: 1, color: PHASE_PALETTE[1] },
-  { id: "afternoon", name: "Afternoon", length: 1, color: PHASE_PALETTE[2] },
-  { id: "evening", name: "Evening", length: 1, color: PHASE_PALETTE[3] },
-  { id: "night", name: "Night", length: 1, color: PHASE_PALETTE[4] }
+  { id: "morning", name: "Morning", length: 1, color: PHASE_PALETTE[0], symbol: "morning" },
+  { id: "day", name: "Day", length: 1, color: PHASE_PALETTE[1], symbol: "sun" },
+  { id: "afternoon", name: "Afternoon", length: 1, color: PHASE_PALETTE[2], symbol: "afternoon" },
+  { id: "evening", name: "Evening", length: 1, color: PHASE_PALETTE[3], symbol: "evening" },
+  { id: "night", name: "Night", length: 1, color: PHASE_PALETTE[4], symbol: "night" }
 ];
 
 const HOLIDAY_PHASES = [
-  { id: "morning", name: "Morning", length: 1, color: "#d9a441" },
-  { id: "festival", name: "Festival", length: 2, color: "#c94f6d" },
-  { id: "evening", name: "Evening", length: 1, color: "#91628f" },
-  { id: "night", name: "Night", length: 1, color: "#3f4f73" }
+  { id: "morning", name: "Morning", length: 1, color: "#d9a441", symbol: "morning" },
+  { id: "festival", name: "Festival", length: 2, color: "#c94f6d", symbol: "star" },
+  { id: "evening", name: "Evening", length: 1, color: "#91628f", symbol: "evening" },
+  { id: "night", name: "Night", length: 1, color: "#3f4f73", symbol: "night" }
 ];
+
+export const DEFAULT_PHASE_SYMBOLS = Object.freeze(Object.fromEntries(
+  [...DEFAULT_PHASES, ...HOLIDAY_PHASES].map(({ id, symbol }) => [id, symbol])
+));
 
 const copy = value => JSON.parse(JSON.stringify(value));
 

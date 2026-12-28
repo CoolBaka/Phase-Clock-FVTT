@@ -6,17 +6,19 @@ modules and systems.
 
 ## Features
 
-- A themeable half-circle phase clock with a weighted pie chart.
+- A compact Station Ticket clock with a weighted phase strip and an optional Classic half-circle clock.
 - Animated time changes, including long jumps that finish in at most six seconds.
-- A full calendar view with selectable days, including grayed-out days from the
-  adjacent months and moon-phase icons on every day tile.
+- An illustrated Desk Calendar with a pinned date, compact moon phases and event
+  previews. The original Classic calendar remains available.
+- Clockmaker’s Bench for GM setup, with a phase dial, an expandable register and
+  previews of day schedules and lunar cycles. Classic Setup remains available.
 - GM-configurable calendar:
   - Any number of months, each with its own name, three-letter abbreviation, length,
     and season.
   - Optional leap years: extra days added to a chosen month at a fixed interval.
   - Any number of seasons, each with a name, icon, and color.
   - Any number of weekdays, in any order.
-  - Any number of day phases, with editable order, relative length, and color.
+  - Any number of day phases, with editable order, relative length, color and symbol.
   - An optional phase sequence for any weekday, so school days, weekends, and other
     weekly routines can use different phases while still counting as ordinary days.
   - Any number of moons, with a name, color, cycle length, and starting offset.
@@ -49,12 +51,9 @@ modules and systems.
 - The clock opens automatically after joining a world. It has no close button of its
   own; use the scene-control clock button to open or close it.
 
-The clock itself is a frameless HUD. It has no window header or square background.
-Only the painted clock face, moon icons, date link, and controls receive pointer
-input, so tokens and canvas objects remain selectable through the transparent parts
-of the HUD. Drag the clock by its face or a moon icon to move it; its position is
-remembered for the current browser. Hover a moon icon for its name, phase, and
-illumination percentage.
+Both clocks are frameless. Drag the clock face, phase strip or a moon to move
+the HUD. The browser remembers its position. The transparent areas around
+the Classic dial let clicks through to the canvas.
 
 ## Installation
 
@@ -75,57 +74,121 @@ The module manifest is at the repository root.
 
 ## Using the calendar
 
-- Click the date inside the clock to open the calendar.
-- Days use compact 58 × 50 px tiles with a subtle, themeable border. Special days show
-  a star marker; each event on a day shows a calendar icon, with hover details.
-- Weekdays with their own phase sequence are tinted and marked as a weekly schedule.
-  They remain ordinary days, so they do not get the special-day star.
-- Each day tile shows its moon phases as small icons beside the day number. The first
-  moon is on the right; additional moons stack to its left. Hover an icon for the moon
-  name, phase name, and illumination percentage.
-- The calendar header shows the displayed month's season name and icon. The clock shows
-  the current season as colored icons on both sides of its date.
-- Days from the previous and next months fill the first and last rows. They are grayed
-  out but remain selectable.
-- Click a day to select it.
-- The right-side rail contains:
-  - **Note** — opens the selected day's menu. It is disabled until a day is selected.
-  - **Setup** — GM-only calendar configuration.
-  - **Theme** — opens the per-client theme editor.
-  - **Move** — jumps the world time to the first phase of the selected day.
-- Drag the clock by its face or moon icons. The HUD position is stored locally.
-- Hover a moon icon to see the moon name, phase name, and illumination. Moons are
-  drawn inside the final phase wedge, offset toward its end so the clock hand does not
-  cover them.
-- Events attached to a phase appear as small calendar icons inside that phase slice.
-  Hover one for the event name and description.
-- The previous/next phase arrows sit directly beside the current phase name and use a
-  borderless, background-free style.
-- Click any phase wedge to set the clock to that phase. If the phase has already
-  passed today, the clock advances to that phase on the next day instead. Phases are
-  matched by their stable id, so different weekday schedules keep the intended phase
-  even when their wedge positions differ. If that phase does not exist in the next
-  day's schedule, the clock moves to the first phase of the next day and shows a
-  warning.
-- The calendar opens at its normal size. Opening the Note panel expands the window to
-  the right instead of compressing the calendar grid.
-- In a day menu, the GM can:
-  - See whether the day uses the default phases, its weekday's weekly sequence, or a
-    special day.
-  - Mark the day as special and edit its phases.
-  - Create or edit events, choose phases, enable alarms, and configure repetition.
-  - Delete events or remove a special day.
-- The clock arrows move one phase backward or forward.
-- The clock rim color is part of the theme editor.
+Click the date on the clock to open the calendar. Choose **Calendar layout** in
+**Module Settings → Phase Clock** or open **Theme** in the calendar to switch
+layouts immediately. Each client chooses independently. Switching layouts keeps
+your saved theme and leaves the clock unchanged.
+
+| Calendar layout | Appearance |
+| --- | --- |
+| **Desk Calendar · Paper** (default) | Warm paper with seasonal illustrations. |
+| **Desk Calendar · Selected theme** | The same desk layout in your selected theme’s colors. |
+| **Classic** | The original compact grid, window frame and side rail with your selected theme. |
+
+### Desk Calendar
+
+- Drag the header to move the window or double-click it to minimize. The season
+  menu jumps to the first month of a season.
+- Click a day to select it, including a dimmed day from a neighboring month.
+  The month arrows keep that date pinned while you browse. Click the back arrow
+  beside the short date to return to your selection, or **Today** to find the
+  current in-game date. Browsing leaves world time unchanged. When the clock
+  crosses into another day, the open calendar follows it across months and years.
+  Changing phases within a day keeps your selection and the month you are browsing.
+- Open **Day notes** to see the schedule and every event for the selected date.
+  Day tiles preview one or two events and show **+N** for the rest.
+- With no moons configured, the moon controls disappear. With one to three moons,
+  each tile shows every moon’s phase. With four or more, use the moon picker to choose
+  which moon to follow across the month. Hover the moon on a day to inspect the
+  full list of phases and illumination percentages.
+- **Move time** jumps to the first phase of the selected date. If your role
+  needs GM approval, **Request move** asks a connected GM to allow or deny
+  that jump. Player time changes require a connected GM.
+
+### Classic
+
+The original 58 × 50 px tiles show a star for special days, a calendar icon for
+each event and a stack of moon phases beside the day number. Hover icons for
+details. Select a day and click **Note** on the right rail to expand its day
+panel. **Move** uses the same time permissions as Desk Calendar.
+
+### Day details and editing
+
+In either layout, everyone can read the day’s events and see whether it follows
+the default phases, a weekly schedule or a special day. GMs can add or remove a
+special day, edit its phases, and create, edit or delete events with phase
+assignments, alarms and repetition. **Setup** opens the GM calendar settings.
+
+## Using the clock
+
+Choose **Clock layout** in **Module Settings → Phase Clock** or in **Theme**.
+**Compact · Station Ticket** is the default. **Classic** restores the half-circle
+clock. Each player can change the clock and calendar independently. A GM sharing
+a theme leaves both layout choices intact.
+
+### Compact · Station Ticket
+
+- Click the date stub to open the calendar. Hover for the full date and season.
+- Click the phase name to read its agenda, or the note count for the whole day.
+  A multi-phase event appears in each matching phase and counts once in the day total.
+- Dots mark events and diamonds mark alarms. Hover for details or click a marker
+  to open the entry without changing time. GMs can edit it from there.
+- Click the red pointer to browse the full schedule. Drag the pointer to preview
+  a time change and release to apply it. Escape cancels the preview.
+- Wide segments can show names alongside symbols. Very narrow segments use ticks.
+  Select a tick to inspect that phase and review the destination before moving.
+- Up to three moons appear together. With more moons, click the lunar display to
+  choose which one to track. The ticket and Desk Calendar share the selection
+  on this browser. The ticket samples illumination at the current phase and
+  the calendar uses midday.
+
+### Classic and shared controls
+
+Classic displays phases as wedges, with moon icons in the last wedge and an icon
+for each event in its assigned phases. Hover a moon to read its name, phase and
+illumination. Hover an event to read its name and description.
+
+In both layouts the arrows step one phase backward or forward. Selecting a phase
+that has already passed advances to that phase tomorrow. The clock matches by
+phase ID across schedule changes. If tomorrow omits the phase, it warns you and
+uses tomorrow’s first phase. Time permissions and GM approvals apply to both clocks.
 
 ## Calendar configuration
 
-Open **Setup** from the calendar rail, or go to **Game Settings → Phase Clock**.
+GMs can open **Setup** from the calendar or go to **Game Settings → Phase Clock**.
+**Clockmaker’s Bench** is the default. Choose **Classic** under **Theme → Setup
+layout** or in Phase Clock's game settings to use the original form. The layout
+is local to your client. Both layouts edit the same world calendar.
 
 The settings window controls the calendar name, start year, weekday offset, leap-year
 rule, time permission, seasons (names, icons, and colors), months (names, abbreviations,
 day counts, and assigned season), weekdays, default phases, and moons. It also contains a
 current-time setter.
+
+### Clockmaker’s Bench
+
+- In **Phases**, select a dial segment or expand the **Phase register**. Edit
+  lengths directly in the register. Drag a phase name or use **Earlier** and
+  **Later** to reorder. Arrow keys select a phase, and Alt + Arrow moves it.
+- In **Weekdays**, enable a custom schedule and choose **Edit phases** to use
+  the same controls for that weekday. **Copy default phases** replaces that
+  schedule with a copy of the current draft's default phases.
+- In **Moons**, the preview shows illumination at the current world time.
+  The offset is a fraction of a cycle, so 0.25 shifts the moon by a quarter cycle.
+- Use **Save settings** to publish your calendar and time permissions. Switching
+  tabs keeps your edits. **Discard** reloads the saved calendar.
+- Click the date in the header or open **Time** to preview a date and its
+  available phases, including special days. **Apply time** moves the world clock
+  using the saved calendar and keeps unsaved settings in the editor. Discarding
+  settings leaves applied time unchanged.
+
+### Calendar rules and symbols
+
+In **Setup → Phases**, click the symbol beside a phase name to choose
+one of 24 symbols or **Phase number**. New custom phases start numbered. Numbers
+follow the order in each schedule. Existing built-in phases inherit their symbols
+by ID. You can also set symbols in custom weekday schedules and in the special-day
+editor. Save the settings to share these choices with the world.
 
 Leap years add a configurable number of extra days to one month at a fixed interval. Set
 the interval to `0` to disable them. The default calendar adds one day to February every
@@ -139,7 +202,7 @@ shown. If a date is also a special day, the special day's phases take precedence
 that date. This is useful for school schedules, where most days might be
 morning-school-afternoon-night while weekends use a longer day-off sequence.
 
-Season icons are chosen from a curated Font Awesome drop-down list. If an imported
+Season icons are chosen from a curated Font Awesome list. If an imported
 calendar contains an icon outside that list, the editor keeps it as a custom option.
 Each season also has an **Auto-theme as** choice (Spring, Summer, Autumn, Winter, or
 None). The **Seasons-Auto** theme preset uses this mapping to recolor the module for the
@@ -154,7 +217,7 @@ Month lengths are fixed per month, except for the configured leap-year extra day
 special day or event refers to a month/day that no longer exists after a calendar change,
 it simply does not occur on that date. Events on a leap day occur only in leap years.
 
-A phase's length changes only the visual width of its clock wedge. Advancing or
+A phase's length changes only the visual width of its strip segment or wedge. Advancing or
 rewinding, whether from the clock buttons or through the API, always moves exactly one
 phase index at a time and does not scale with phase length.
 
@@ -164,8 +227,11 @@ leap years, a Sunday-first week, and a fixed start-of-year weekday.
 
 ## Themes and appearance
 
-Open **Theme** from the calendar rail or **Game Settings → Phase Clock → Open Theme
+Open **Theme** from the calendar or **Game Settings → Phase Clock → Open Theme
 Settings**. Themes are stored per client unless a GM applies one for everyone.
+The calendar color controls apply to **Desk Calendar · Selected theme** and
+**Classic**. **Desk Calendar · Paper** keeps its own palette. Sharing a theme
+leaves each client’s layout choice intact.
 
 The preset drop-down contains:
 
@@ -217,8 +283,8 @@ connection.
   date and phase are sent to one connected GM. The GM sees a dialog naming the player and
   can **Allow** or **Deny** the request. Allowing it moves the world clock to that exact
   time. A denial returns an error to the requesting player.
-- The Note day menu is visible to everyone, but only the GM can edit special days and
-  events in the UI.
+- Everyone can open **Day notes** (**Note** in Classic). Only the GM can edit
+  special days and events in the UI.
 - Event creation through the API and moon changes made by a non-GM are relayed to a
   connected GM through a module socket and then written as world settings.
 - Themes are stored as a **client** setting, so each user can customize their own view.
@@ -473,7 +539,9 @@ Clock-specific theme fields include text, muted text, highlight, border, face, r
 inner half-disc, pointer, pointer outline, moon shadow, and event marker background
 colors. The clock also has its own font and individual opacities for the overall HUD,
 outer face, wedges, inner half-disc, rim, detail borders, text, pointer, moons, and event
-markers.
+markers. The default Compact palette matches the paper Desk Calendar. Other
+presets and custom themes supply the ticket's colors and lettering. Dial-specific
+options such as the pointer outline apply to Classic.
 
 Calendar-specific fields include:
 
@@ -544,7 +612,7 @@ it from the season id or name when possible.
 The module is plain JavaScript and has no build step.
 
 ```bash
-npm test         # pure calendar math and alarm tests
+npm test         # calendar math, alarms, permissions and interface tests
 npm run check    # syntax check every .mjs file
 npm run package  # build dist/phase-clock.zip and dist/module.json for a release
 ```

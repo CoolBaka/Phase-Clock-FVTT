@@ -1,5 +1,36 @@
 <form class="pc-theme-form" data-theme-form>
   <div class="pc-theme-scroll">
+    <section class="pc-settings-section">
+      <div class="pc-settings-grid pc-two-column">
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Layout.Name"}}</span>
+          <select data-calendar-layout>
+            {{#each layoutOptions}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="pc-field">
+          <span>{{localize "PHASECLOCK.Layout.ClockName"}}</span>
+          <select data-clock-layout>
+            {{#each clockLayoutOptions}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        {{#if isGM}}
+          <label class="pc-field" style="grid-column: 1 / -1">
+            <span>{{localize "PHASECLOCK.Layout.SetupName"}}</span>
+            <select data-setup-layout>
+              {{#each setupLayoutOptions}}
+                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
+          </label>
+        {{/if}}
+      </div>
+      <p class="pc-muted">{{localize "PHASECLOCK.Layout.EditorHint"}}</p>
+    </section>
     <section class="pc-settings-section pc-theme-preset-section">
       <header class="pc-settings-section-header">
         <div>

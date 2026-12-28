@@ -976,6 +976,7 @@ export class PhaseClockEngine {
     this.#invalidateSpecialDays();
   }
 
+  /** Accept a full list or a synchronous update against the latest queued list. */
   async saveEvents(events) {
     if ( !game.user.isGM ) {
       throw new Error(game.i18n.localize("PHASECLOCK.Notifications.OnlyGMEvents"));
@@ -984,7 +985,9 @@ export class PhaseClockEngine {
       const calendar = this.calendar;
       const latest = this.#readLatestEvents();
       const latestById = new Map(latest.map(event => [event.id, event]));
-      const incoming = normalizeEvents(events, calendar);
+      const updated = typeof events === "function" ? events(clone(latest)) : events;
+      if ( !Array.isArray(updated) ) throw new TypeError("Expected an array of calendar events");
+      const incoming = normalizeEvents(updated, calendar);
 
       // A caller may have copied the list before an alarm finished posting.
       // Keep the markers written in the meantime instead of losing them.

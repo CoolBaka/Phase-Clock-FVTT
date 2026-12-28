@@ -7,6 +7,7 @@ import {
   SEASON_PALETTE,
   SEASON_THEME_IDS
 } from "./constants.mjs";
+import { normalizePhaseSymbol } from "./phase-symbols.mjs";
 
 /* -------------------------------------------------------------------------- */
 /*  Small helpers                                                             */
@@ -94,7 +95,8 @@ function normalizePhases(phases, fallback=DEFAULT_CALENDAR.phases) {
       id: unique,
       name: String(phase.name ?? `Phase ${index + 1}`).trim() || `Phase ${index + 1}`,
       length: Math.max(0.1, Math.round(asPositive(phase.length, 1) * 100) / 100),
-      color: safeColor(phase.color, PHASE_PALETTE[index % PHASE_PALETTE.length])
+      color: safeColor(phase.color, PHASE_PALETTE[index % PHASE_PALETTE.length]),
+      symbol: normalizePhaseSymbol(phase.symbol, unique)
     };
   });
 }

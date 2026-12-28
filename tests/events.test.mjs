@@ -92,6 +92,28 @@ test("concurrent event saves and additions are serialized", async () => {
   assert.ok(saved.some(event => event.name === "Added at the same time"));
 });
 
+test("queued updates preserve unrelated additions and never restore a deleted event", async () => {
+  store.set("events", [eventData()]);
+  const add = phaseClockEngine.addEvent(eventData({ id: "another", name: "Added" }));
+  const edit = phaseClockEngine.saveEvents(events => events.map(event =>
+    event.id === "edited" ? { ...event, name: "Changed", fired: [] } : event));
+  await Promise.all([add, edit]);
+  const saved = store.get("events");
+  assert.equal(saved.length, 2);
+  assert.ok(saved.some(event => event.name === "Added"));
+  assert.deepEqual(saved.find(event => event.name === "Changed").fired, ["edited:0"]);
+
+  const remove = phaseClockEngine.saveEvents(events => events.filter(event => event.id !== "edited"));
+  const staleEdit = phaseClockEngine.saveEvents(events => {
+    if ( !events.some(event => event.id === "edited") ) throw new Error("Deleted");
+    return events;
+  });
+  await remove;
+  await assert.rejects(staleEdit, /Deleted/);
+  await assert.rejects(phaseClockEngine.saveEvents(() => undefined), TypeError);
+  assert.deepEqual(store.get("events").map(event => event.name), ["Added"]);
+});
+
 test("zero advances are no-ops and negative advances rewind", async () => {
   const start = { day: DEFAULT_STATE.day, phase: 2 };
   store.set("state", { ...start });

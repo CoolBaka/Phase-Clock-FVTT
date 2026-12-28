@@ -1,0 +1,181 @@
+.application.phase-clock-day-editor {
+  --ed-ink: #222f2d;
+  --ed-green: #235c50;
+  --ed-rule: #c9c4ae;
+  --ed-red: #9e4229;
+  --ed-bright: #fffbef;
+  --ed-muted: #655e50;
+  --ed-selected: #e6ecdc;
+  --ed-gold: #966821;
+  --ed-type: var(--font-primary, sans-serif);
+  --ed-title: Georgia, serif;
+  --header-height: 42px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  border: 1px solid #b89a6b;
+  border-radius: 5px;
+  background: repeating-linear-gradient(32deg, #916f3312 0 1px, transparent 1px 5px), #f8f3e5;
+  box-shadow: inset 0 0 0 4px #b89a6b55, 0 10px 34px #18191670;
+  color: var(--ed-ink);
+  color-scheme: light;
+
+  &.pc-themed {
+    --ed-ink: var(--pc-text);
+    --ed-green: var(--pc-accent);
+    --ed-rule: var(--pc-border);
+    --ed-red: var(--pc-event-color);
+    --ed-bright: var(--pc-panel);
+    --ed-muted: var(--pc-muted);
+    --ed-selected: color-mix(in srgb, var(--pc-accent) 10%, var(--pc-panel));
+    --ed-gold: var(--pc-special-color);
+    --ed-type: var(--pc-calendar-font);
+    --ed-title: var(--pc-calendar-heading-font);
+    background: var(--pc-calendar-bg);
+    border-color: var(--ed-rule);
+    box-shadow: inset 0 0 0 3px var(--ed-rule), 0 10px 34px #18191670;
+  }
+
+  & .window-header {
+    background: transparent;
+    border: 0;
+    padding: 5px 12px 0 17px;
+    color: var(--ed-green);
+  }
+  & .window-header .window-title {
+    font: bold 23px var(--ed-title);
+    color: var(--ed-green);
+    text-shadow: none;
+  }
+  & .window-header button { color: var(--ed-green); }
+  & .window-content { padding: 0; background: transparent; overflow: hidden; }
+
+  & [data-editor] {
+    container-type: inline-size;
+    font: 14px/1.35 var(--ed-type);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-wrap: anywhere;
+  }
+  & .ed-date { padding: 0 17px 9px; color: var(--ed-muted); }
+  & .ed-body { padding: 12px 16px; overflow: auto; border-block: 1px solid var(--ed-rule); }
+  & .ed-toggles, & .ed-layout, & .ed-repeat {
+    display: grid;
+    gap: 12px;
+    align-items: start;
+  }
+  & .ed-toggles, & .ed-layout.ed-both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  & .ed-layout { margin-top: 12px; }
+  & .ed-repeat { grid-template-columns: 1fr auto; }
+  & .ed-repeat label:last-child { width: 80px; }
+  & .ed-block, & .ed-field { display: grid; min-width: 0; gap: 10px; }
+  & label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  & .ed-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    color: var(--ed-muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: default;
+  }
+  & .ed-toggles label, & .ed-choices label {
+    border: 1px solid var(--ed-rule);
+    border-radius: 4px;
+    background: var(--ed-bright);
+    padding: 6px 9px;
+    color: var(--ed-ink);
+    font-weight: 500;
+  }
+  & .ed-toggles label:has(:checked), & .ed-choices label:has(:checked) {
+    background: var(--ed-selected);
+    border-color: var(--ed-green);
+    color: var(--ed-green);
+  }
+  & .fa-star { color: var(--ed-gold); }
+  & .fa-bell, & [data-operation=remove] { color: var(--ed-red); }
+  & [data-editor] :is(input:not([type=checkbox]), select, textarea) {
+    background: var(--ed-bright);
+    color: var(--ed-ink);
+    border: 1px solid var(--ed-rule);
+    border-radius: 3px;
+    padding: 3px 6px;
+    font: 14px/1.35 var(--ed-type);
+    width: 100%;
+    min-width: 0;
+    min-height: 30px;
+  }
+  & [data-editor] input::placeholder { color: var(--ed-muted); opacity: .8; }
+  & [data-editor] input[type=checkbox] {
+    appearance: auto;
+    accent-color: var(--ed-green);
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    flex: none;
+  }
+  & input[type=checkbox]::before, & input[type=checkbox]::after { display: none; }
+  & [data-editor] input[type=color] { padding: 1px; cursor: pointer; }
+  & [data-editor] option { color: var(--ed-ink); background: var(--ed-bright); }
+  & textarea { resize: vertical; }
+  & [data-row] {
+    display: grid;
+    grid-template-columns: 30px 30px minmax(0, 1fr) 58px repeat(3, 26px);
+    align-items: center;
+    gap: 4px;
+  }
+  & .ed-choices, & .ed-summary span {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  & .ed-choices { flex-wrap: wrap; }
+  & .ed-choices label { padding: 4px 7px; }
+  & .ed-summary .ed-choices { margin-top: 7px; gap: 6px 12px; }
+  & [data-dot] {
+    width: 9px;
+    height: 9px;
+    flex: none;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px #0002;
+  }
+  & .ed-alert { font-size: 13px; color: var(--ed-red); }
+  & .ed-body > .ed-alert { margin-top: 10px; }
+  & .ed-alert:empty, & [hidden] { display: none !important; }
+  & footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px 14px; }
+  & [data-editor] button {
+    background: var(--ed-bright);
+    border: 1px solid var(--ed-rule);
+    border-radius: 4px;
+    color: var(--ed-green);
+    font: inherit;
+    width: fit-content;
+    padding: 0 12px;
+    min-height: 30px;
+    gap: 6px;
+    box-shadow: none;
+  }
+  & [data-editor] [data-row] button {
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+    width: 100%;
+    min-width: 0;
+  }
+  & [data-editor] button i { margin: 0; }
+  & [data-editor] button[data-operation=remove] { color: var(--ed-red); }
+  & [data-editor] button[type=submit] {
+    background: var(--ed-green);
+    border-color: var(--ed-green);
+    color: var(--ed-bright);
+  }
+  & [data-editor] button:enabled:hover {
+    box-shadow: inset 0 0 0 100px #b89a6b36;
+    border-color: var(--ed-green);
+  }
+  & [data-editor] :focus-visible { outline: 2px solid var(--ed-green); outline-offset: 1px; }
+
+  @container (max-width: 660px) {
+    & .ed-layout.ed-both { grid-template-columns: minmax(0, 1fr); }
+  }
+}

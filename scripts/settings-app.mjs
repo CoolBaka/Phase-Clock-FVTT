@@ -4,8 +4,11 @@ import {
   makeId,
   safeColor
 } from "./calendar-utils.mjs";
-import { PHASE_PALETTE, SEASON_ICONS, SEASON_PALETTE } from "./constants.mjs";
+import { MODULE_ID, PHASE_PALETTE, SEASON_ICONS, SEASON_PALETTE, SETTINGS, SETUP_LAYOUTS } from "./constants.mjs";
+import { BenchSetup } from "./bench-setup.mjs";
+import { benchTabs } from "./bench-view.mjs";
 import { phaseClockEngine } from "./engine.mjs";
+import { bindPhaseSymbols, refreshPhaseSymbols } from "./phase-symbol-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
@@ -21,6 +24,7 @@ function readPhaseRows(container) {
   if ( !container ) return [];
   return Array.from(container.querySelectorAll(".pc-phase-row")).map((row, index) => ({
     id: row.querySelector("[data-phase-id]")?.value?.trim() || "",
+    symbol: row.querySelector("[data-phase-symbol]").value,
     name: row.querySelector("[data-phase-name]")?.value?.trim()
       || game.i18n.format("PHASECLOCK.Settings.NewPhase", { number: index + 1 }),
     length: Math.max(0.1, Number(row.querySelector("[data-phase-length]")?.value) || 1),
@@ -35,12 +39,13 @@ function replacePhaseRows(rows, sources, template) {
   for ( const source of sources ) {
     const row = makeRowFromTemplate(rows, template);
     if ( !row ) continue;
-    for ( const field of ["data-phase-id", "data-phase-name", "data-phase-length", "data-phase-color"] ) {
+    for ( const field of ["data-phase-id", "data-phase-name", "data-phase-length", "data-phase-color", "data-phase-symbol"] ) {
       const input = row.querySelector(`[${field}]`);
       const sourceInput = source.querySelector(`[${field}]`);
       if ( input && sourceInput ) input.value = sourceInput.value;
     }
   }
+  refreshPhaseSymbols(rows);
 }
 
 export function seasonIconOptions(selected) {
@@ -82,8 +87,8 @@ export function timePermissionOptions(selected) {
 }
 
 /**
- * GM calendar setup. All editors are plain DOM rows, collected in their
- * current visual order when the form is submitted.
+ * Both Setup layouts share one GM-only ApplicationV2 and the same world engine.
+ * Classic collects the DOM rows on submit. Bench owns a draft across tabs.
  */
 export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static instance = null;
@@ -134,15 +139,51 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
   };
 
   #saving = false;
+  #benchLayout = false;
+  #bench;
+  #classicDirty = false;
+  #onState = () => {
+    if ( this.#bench ) this.#bench.refresh();
+    else this.#syncClassicTime();
+  };
+  #onData = change => {
+    if ( change.type !== SETTINGS.EVENTS ) this.#bench?.refresh(change.type === SETTINGS.CALENDAR);
+  };
 
   static async open() {
     if ( this.instance?.rendered ) {
+      if ( this.instance.minimized ) await this.instance.maximize();
       this.instance.bringToFront();
       return this.instance;
     }
     const app = this.instance = new this();
     await app.render({ force: true });
     return app;
+  }
+
+  static refreshLayout() {
+    const app = this.instance;
+    if ( !app?.rendered ) return;
+    if ( app.#saving || app.#classicDirty || app.#bench?.dirty || app.#bench?.busy ) {
+      ui.notifications.info(game.i18n.localize("PHASECLOCK.Bench.LayoutPending"));
+      return;
+    }
+    return app.render().catch(error => ui.notifications.error(error.message));
+  }
+
+  static refreshPermissions() {
+    const app = this.instance;
+    if ( !app?.rendered || app.#saving ) return;
+    if ( app.#bench ) return app.#bench.refresh(true);
+    const permission = app.element.querySelector("[data-time-permission]");
+    if ( permission && !app.#classicDirty ) permission.value = phaseClockEngine.timePermission;
+  }
+
+  _configureRenderParts(options) {
+    const parts = super._configureRenderParts(options);
+    this.#benchLayout = game.settings.get(MODULE_ID, SETTINGS.SETUP_LAYOUT) !== SETUP_LAYOUTS.CLASSIC;
+    if ( this.#benchLayout ) parts.settings.template = "modules/phase-clock/templates/bench-setup.hbs";
+    return parts;
   }
 
   _canRender(options) {
@@ -152,6 +193,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
   }
 
   async _prepareContext(options) {
+    if ( this.#benchLayout ) return { benchTabs:benchTabs() };
     const snapshot = phaseClockEngine.getSnapshot();
     const { calendar, date, layout, state } = snapshot;
 
@@ -219,9 +261,42 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     };
   }
 
+  _onFirstRender(context, options) {
+    this.constructor.instance = this;
+    Hooks.on("phaseClockStateChanged",this.#onState);
+    Hooks.on("phaseClockDataChanged",this.#onData);
+  }
+
   _onRender(context, options) {
+    this.element.classList.toggle("clockmaker-bench",this.#benchLayout);
+    this.#classicDirty = false;
+    if ( this.#benchLayout ) {
+      if ( !this.#bench ) {
+        const { phases, moons } = phaseClockEngine.calendar;
+        // Make space for long registers where the viewport allows it.
+        if ( phases.length > 16 || moons.length > 12 ) {
+          const height = Math.min(860, this.element.ownerDocument.documentElement.clientHeight - this.position.top - 10);
+          if ( height > this.position.height ) this.setPosition({ height });
+        }
+      }
+      this.#bench ??= new BenchSetup(this,seasonIconOptions);
+      this.#bench.mount(this.element.querySelector("[data-bench]"));
+      return;
+    }
+    this.#bench?.unmount();
+    this.#bench = null;
     const form = this.element.querySelector("[data-settings-form]");
     if ( form ) {
+      // Avoid replacing a partly edited Classic form when the layout changes.
+      form.addEventListener("input", e => {
+        const time = e.target.closest(".pc-current-time");
+        if ( time ) time.setAttribute("data-proposed", "");
+        else this.#classicDirty = true;
+      });
+      form.addEventListener("click", e => {
+        if ( e.target.closest("[data-action]:not([data-action=applyTime]), .pc-symbol-palette button") ) this.#classicDirty = true;
+      });
+      bindPhaseSymbols(form);
       form.addEventListener("submit", event => {
         event.preventDefault();
         this.#save(form);
@@ -292,7 +367,17 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     select.value = months.some(month => String(month.value) === current) ? current : "0";
   }
 
+  async close(options={}) {
+    if ( this.#bench?.busy ) return;
+    if ( this.#bench?.dirty && !await this.#bench.confirmDiscard() ) return;
+    return super.close(options);
+  }
+
   _onClose(options) {
+    Hooks.off("phaseClockStateChanged",this.#onState);
+    Hooks.off("phaseClockDataChanged",this.#onData);
+    this.#bench?.unmount();
+    this.#bench = null;
     if ( this.constructor.instance === this ) this.constructor.instance = null;
   }
 
@@ -321,6 +406,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     }
     else if ( kind === "phase" ) {
       const count = container.querySelectorAll(".pc-settings-row").length;
+      refreshPhaseSymbols(container);
       const theme = phaseClockEngine.theme;
       row.querySelector("[data-phase-name]").value = game.i18n.format("PHASECLOCK.Settings.NewPhase", { number: count });
       row.querySelector("[data-phase-color]").value = safeColor(
@@ -368,6 +454,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     const row = makeRowFromTemplate(container, template);
     if ( !row ) return;
     const count = container.querySelectorAll(".pc-phase-row").length;
+    refreshPhaseSymbols(container);
     const theme = phaseClockEngine.theme;
     row.querySelector("[data-phase-name]").value = game.i18n.format("PHASECLOCK.Settings.NewPhase", { number: count });
     row.querySelector("[data-phase-color]").value = safeColor(
@@ -386,6 +473,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
       return;
     }
     target.closest(".pc-phase-row")?.remove();
+    refreshPhaseSymbols(rows);
   }
 
   static #onMoveWeekdayPhase(event, target) {
@@ -398,6 +486,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     else if ( direction > 0 && row.nextElementSibling ) {
       row.parentElement.insertBefore(row.nextElementSibling, row);
     }
+    refreshPhaseSymbols(row.parentElement);
   }
 
   static #onCopyWeekdayPhases(event, target) {
@@ -442,7 +531,9 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
   }
 
   static #onRemovePhase(event, target) {
+    const rows = target.closest("[data-phase-rows]");
     this.#removeRow(target, ".pc-settings-row", 1, "PHASECLOCK.Settings.RowLabelPhase");
+    refreshPhaseSymbols(rows);
   }
 
   static #onRemoveMoon(event, target) {
@@ -472,6 +563,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
 
   static #onMovePhase(event, target) {
     this.#moveRow(target);
+    refreshPhaseSymbols(target.closest("[data-phase-rows]"));
   }
 
   #moveRow(target) {
@@ -486,6 +578,26 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     }
   }
 
+  #syncClassicTime(applied=false) {
+    const time = this.element?.querySelector(".pc-current-time");
+    if ( !time ) return;
+    const { state, date, layout, dateLong, dateLabel } = phaseClockEngine.getSnapshot();
+    time.nextElementSibling.textContent = game.i18n.format("PHASECLOCK.Settings.Currently", { dateLong, dateLabel });
+    if ( applied ) time.removeAttribute("data-proposed");
+    if ( time.hasAttribute("data-proposed") ) return;
+    time.querySelector("[data-current-year]").value = date.year;
+    time.querySelector("[data-current-month]").value = date.month + 1;
+    time.querySelector("[data-current-day]").value = date.day + 1;
+    const phase = time.querySelector("[data-current-phase]");
+    phase.replaceChildren(...layout.entries.map(entry => {
+      const option = time.ownerDocument.createElement("option");
+      option.value = entry.index;
+      option.textContent = entry.phase.name;
+      return option;
+    }));
+    phase.value = state.phase;
+  }
+
   static async #onApplyTime() {
     if ( !game.user.isGM ) return;
     const form = this.element.querySelector("[data-settings-form]");
@@ -498,7 +610,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
         phase: Math.max(0, asInteger(form.querySelector("[data-current-phase]")?.value, 0))
       });
       ui.notifications.info(game.i18n.localize("PHASECLOCK.Settings.TimeUpdated"));
-      await this.render();
+      this.#syncClassicTime(true);
     }
     catch ( error ) {
       console.error("Phase Clock | Failed to set time", error);
@@ -541,7 +653,7 @@ export class PhaseClockSettingsApp extends HandlebarsApplicationMixin(Applicatio
     }));
 
     return {
-      id: "phase-clock-calendar",
+      id: phaseClockEngine.calendar.id,
       name: form.querySelector("[data-calendar-name]")?.value?.trim()
         || game.i18n.localize("PHASECLOCK.Settings.Calendar"),
       startYear: asInteger(form.querySelector("[data-start-year]")?.value, 1),

@@ -1,6 +1,10 @@
 import {
+  CALENDAR_LAYOUTS,
+  CLOCK_LAYOUTS,
   MODULE_ID,
   SETTINGS,
+  SETUP_LAYOUTS,
+  SETUP_LAYOUT_CHOICES,
   defaultCalendar,
   defaultEvents,
   defaultSpecialDays,
@@ -66,7 +70,54 @@ Hooks.once("init", () => {
     scope: "world",
     config: false,
     type: String,
-    default: "all"
+    default: "all",
+    onChange: () => {
+      CalendarApp.refreshPermissions();
+      PhaseClockSettingsApp.refreshPermissions();
+    }
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.CALENDAR_LAYOUT, {
+    name: "PHASECLOCK.Layout.Name",
+    hint: "PHASECLOCK.Layout.Hint",
+    scope: "client",
+    config: true,
+    type: String,
+    choices: { ...CALENDAR_LAYOUTS },
+    default: "desk",
+    onChange: value => {
+      PhaseClockThemeApp.syncLayout(SETTINGS.CALENDAR_LAYOUT, value);
+      CalendarApp.refresh();
+    }
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.CLOCK_LAYOUT, {
+    name: "PHASECLOCK.Layout.ClockName",
+    hint: "PHASECLOCK.Layout.ClockHint",
+    scope: "client",
+    config: true,
+    type: String,
+    choices: { ...CLOCK_LAYOUTS },
+    default: "compact",
+    onChange: value => {
+      PhaseClockThemeApp.syncLayout(SETTINGS.CLOCK_LAYOUT, value);
+      PhaseClockApp.refresh();
+    }
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.SETUP_LAYOUT, {
+    name: "PHASECLOCK.Layout.SetupName",
+    hint: "PHASECLOCK.Layout.SetupHint",
+    scope: "client",
+    // Foundry initializes game.user after init. Check access when Game Settings opens.
+    get config() { return Boolean(game.user?.isGM); },
+    type: String,
+    choices: { ...SETUP_LAYOUT_CHOICES },
+    default: SETUP_LAYOUTS.BENCH,
+    onChange: value => {
+      PhaseClockThemeApp.syncLayout(SETTINGS.SETUP_LAYOUT, value);
+      PhaseClockSettingsApp.refreshLayout();
+    }
   });
 
   game.settings.register(MODULE_ID, SETTINGS.THEME, {
@@ -170,7 +221,7 @@ Hooks.once("ready", async () => {
     await phaseClockEngine.init();
 
     const api = {
-      version: game.modules.get(MODULE_ID)?.version ?? "0.3.3",
+      version: game.modules.get(MODULE_ID)?.version ?? "0.4.0",
       advanceTime: (phases=1, options={}) => phaseClockEngine.advance(phases, options),
       reduceTime: (phases=1, options={}) => phaseClockEngine.reduce(phases, options),
       advancePhases: (phases=1, options={}) => phaseClockEngine.advance(phases, options),

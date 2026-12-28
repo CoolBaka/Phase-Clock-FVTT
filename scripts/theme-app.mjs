@@ -1,4 +1,11 @@
-import { defaultTheme } from "./constants.mjs";
+import {
+  CALENDAR_LAYOUTS,
+  CLOCK_LAYOUTS,
+  MODULE_ID,
+  SETTINGS,
+  SETUP_LAYOUT_CHOICES,
+  defaultTheme
+} from "./constants.mjs";
 import { normalizeTheme } from "./calendar-utils.mjs";
 import { applyTheme } from "./theme.mjs";
 import { phaseClockEngine } from "./engine.mjs";
@@ -9,6 +16,23 @@ import {
 } from "./theme-presets.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+const LAYOUT_PICKERS = Object.freeze({
+  [SETTINGS.CALENDAR_LAYOUT]: "[data-calendar-layout]",
+  [SETTINGS.CLOCK_LAYOUT]: "[data-clock-layout]",
+  [SETTINGS.SETUP_LAYOUT]: "[data-setup-layout]"
+});
+
+function layoutSettingFor(element) {
+  return Object.keys(LAYOUT_PICKERS).find(key => element.matches(LAYOUT_PICKERS[key]));
+}
+
+function buildLayoutOptions(setting, choices) {
+  const selected = game.settings.get(MODULE_ID, setting);
+  return Object.entries(choices).map(([id, key]) => ({
+    id, label: game.i18n.localize(key), selected: id === selected
+  }));
+}
 
 const PRESET_LABEL_KEYS = Object.freeze({
   default: "PHASECLOCK.Theme.Presets.Default",
@@ -94,6 +118,12 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
     return app;
   }
 
+  // Changing the client setting elsewhere must not discard unsaved theme edits.
+  static syncLayout(setting, value) {
+    const picker = this.instance?.element?.querySelector(LAYOUT_PICKERS[setting]);
+    if ( picker ) picker.value = value;
+  }
+
   async _prepareContext(options) {
     const stored = phaseClockEngine.storedTheme;
     const season = phaseClockEngine.getCurrentSeason();
@@ -103,6 +133,9 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
       theme,
       isGM: game.user.isGM,
       hasForcedTheme: Boolean(phaseClockEngine.forcedTheme),
+      layoutOptions: buildLayoutOptions(SETTINGS.CALENDAR_LAYOUT, CALENDAR_LAYOUTS),
+      clockLayoutOptions: buildLayoutOptions(SETTINGS.CLOCK_LAYOUT, CLOCK_LAYOUTS),
+      setupLayoutOptions: game.user.isGM ? buildLayoutOptions(SETTINGS.SETUP_LAYOUT, SETUP_LAYOUT_CHOICES) : null,
       presetOptions: buildPresetOptions(theme.preset),
       phasePalette: theme.phaseColors.map((color, index) => ({ index: index + 1, color }))
     };
@@ -120,12 +153,23 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
       this.#save(form);
     });
     form.addEventListener("input", event => {
-      if ( event.target.matches("[data-theme-preset]") ) return;
+      if ( event.target.matches("[data-theme-preset]") || layoutSettingFor(event.target) ) return;
       this.#markCustom(form);
       this.#preview(form);
       this.#updateOutputs(form);
     });
-    form.addEventListener("change", event => {
+    form.addEventListener("change", async event => {
+      const setting = layoutSettingFor(event.target);
+      if ( setting ) {
+        try {
+          await game.settings.set(MODULE_ID, setting, event.target.value);
+        }
+        catch ( error ) {
+          event.target.value = game.settings.get(MODULE_ID, setting);
+          ui.notifications.error(error.message);
+        }
+        return;
+      }
       if ( event.target.matches("[data-theme-preset]") ) {
         this.#applyPreset(form, event.target.value);
         return;

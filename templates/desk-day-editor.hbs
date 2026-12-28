@@ -1,0 +1,103 @@
+<div data-editor>
+  <div class="ed-date">{{date}}</div>
+  <div class="ed-body">
+    <div class="ed-toggles">
+      <label><input type="checkbox" name="specialOn" {{checked specialOn}}>
+        <i class="fa-solid fa-star"></i>{{localize "PHASECLOCK.Common.SpecialDay"}}</label>
+      <label><input type="checkbox" name="eventOn" {{checked eventOn}}>
+        <i class="fa-regular fa-calendar"></i>
+        {{#if editing}}{{localize "PHASECLOCK.Calendar.EditEvent"}}{{else}}{{localize "PHASECLOCK.DeskEditor.NewEvent"}}{{/if}}
+      </label>
+    </div>
+
+    {{#if clearing}}
+      <div class="ed-alert"><i class="fa-solid fa-star"></i> {{clearing.name}} ·
+        {{#if clearing.repeatYearly}}{{localize "PHASECLOCK.DeskEditor.ClearYearly"}}{{else}}{{localize "PHASECLOCK.DeskEditor.ClearOnce"}}{{/if}}
+      </div>
+    {{/if}}
+
+    <div class="ed-layout {{#if both}}ed-both{{/if}}">
+      {{#if ordinary}}
+        <div class="ed-summary">
+          <strong>{{schedule}}</strong>
+          <div class="ed-choices">
+            {{#each phases}}<span><i data-dot></i>{{name}} × {{length}}</span>{{/each}}
+          </div>
+        </div>
+      {{/if}}
+      {{#if specialOn}}
+        <div class="ed-block">
+          <label class="ed-field">{{localize "PHASECLOCK.Calendar.SpecialDayName"}}
+            <input type="text" name="specialName" value="{{specialName}}" placeholder="{{localize 'PHASECLOCK.Calendar.SpecialDayFallback'}}">
+          </label>
+          <label><input type="checkbox" name="yearly" {{checked yearly}}>{{localize "PHASECLOCK.DeskEditor.Yearly"}}</label>
+          <div class="ed-field" data-symbol-rows>
+            {{localize "PHASECLOCK.DeskEditor.Weights"}}
+            {{#each phases}}
+              <div data-row="{{@index}}">
+                <button type="button" data-phase-symbol value="{{symbol}}"></button>
+                <input type="color" data-color value="{{color}}" aria-label="{{localize 'PHASECLOCK.Calendar.PhaseColorAria'}} {{number}}">
+                <input type="text" data-name value="{{name}}" placeholder="{{fallback}}" aria-label="{{localize 'PHASECLOCK.Calendar.PhaseNameAria'}} {{number}}">
+                <input type="number" data-length value="{{length}}" min="0.1" step="0.01" required aria-label="{{localize 'PHASECLOCK.Calendar.PhaseLengthAria'}} {{number}}">
+                <button type="button" data-action="changePhases" data-operation="-1" {{#if @first}}disabled{{/if}}
+                        aria-label="{{localize 'PHASECLOCK.Calendar.MovePhaseUp'}} {{number}}" title="{{localize 'PHASECLOCK.Calendar.MovePhaseUp'}}">
+                  <i class="fa-solid fa-angle-up"></i>
+                </button>
+                <button type="button" data-action="changePhases" data-operation="1" {{#if @last}}disabled{{/if}}
+                        aria-label="{{localize 'PHASECLOCK.Calendar.MovePhaseDown'}} {{number}}" title="{{localize 'PHASECLOCK.Calendar.MovePhaseDown'}}">
+                  <i class="fa-solid fa-angle-down"></i>
+                </button>
+                <button type="button" data-action="changePhases" data-operation="remove" {{#if ../single}}disabled{{/if}}
+                        aria-label="{{localize 'PHASECLOCK.Calendar.RemovePhase'}} {{number}}" title="{{localize 'PHASECLOCK.Calendar.RemovePhase'}}">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            {{/each}}
+            <button type="button" data-action="changePhases" data-operation="add">
+              <i class="fa-solid fa-plus"></i>{{localize "PHASECLOCK.Calendar.AddPhase"}}
+            </button>
+          </div>
+        </div>
+      {{/if}}
+      {{#if eventOn}}
+        <div class="ed-block">
+          {{#if series}}<div class="ed-alert"><i class="fa-solid fa-repeat"></i> {{series}}</div>{{/if}}
+          <label class="ed-field">{{localize "PHASECLOCK.DeskEditor.EventName"}}
+            <input type="text" name="eventName" value="{{eventName}}">
+          </label>
+          <label class="ed-field">{{localize "PHASECLOCK.Common.Description"}}
+            <textarea name="description" rows="2">{{description}}</textarea>
+          </label>
+          <div class="ed-field">
+            {{localize "PHASECLOCK.Calendar.PhasesChooseOneOrMore"}}
+            <div class="ed-choices">
+              {{#each phases}}
+                <label data-choice>
+                  <input type="checkbox" data-selected value="{{id}}" {{checked selected}}>
+                  <i data-dot></i><span>{{#if name}}{{name}}{{else}}{{fallback}}{{/if}}</span>
+                </label>
+              {{/each}}
+            </div>
+          </div>
+          <div class="ed-repeat">
+            <label class="ed-field">{{localize "PHASECLOCK.Calendar.Repeat"}}
+              <select name="repeat">
+                {{#each repeats}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+              </select>
+            </label>
+            <label class="ed-field" {{#unless days}}hidden{{/unless}}>{{localize "PHASECLOCK.Calendar.Days"}}
+              <input type="number" name="interval" min="1" step="1" value="{{interval}}" required {{#unless days}}disabled{{/unless}}>
+            </label>
+          </div>
+          <label><input type="checkbox" name="alarm" {{checked alarm}}>
+            <i class="fa-regular fa-bell"></i>{{localize "PHASECLOCK.DeskEditor.ChatAlarm"}}</label>
+        </div>
+      {{/if}}
+    </div>
+    <div class="ed-alert" role="alert"></div>
+  </div>
+  <footer>
+    <button type="button" data-action="close">{{localize "PHASECLOCK.Common.Cancel"}}</button>
+    <button type="submit"><i class="fa-solid fa-check"></i>{{localize "PHASECLOCK.Calendar.SaveDay"}}</button>
+  </footer>
+</div>

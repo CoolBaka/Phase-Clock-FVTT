@@ -1,3 +1,10 @@
+@import "./desk-calendar.css";
+@import "./desk-day-editor.css";
+@import "./phase-symbols.css";
+@import "./station-ticket.css";
+@import "./bench-setup.css";
+@import "./bench-dial.css";
+
 /* ========================================================================== */
 /*  Phase Clock — default theme and window chrome                             */
 /* ========================================================================== */
@@ -1228,7 +1235,7 @@ body.pc-hud-dragging {
 .pc-special-settings .pc-phase-row,
 .pc-weekday-row .pc-weekday-phase-editor .pc-phase-row {
   display: grid;
-  grid-template-columns: minmax(76px, 1fr) 45px 27px repeat(3, 23px);
+  grid-template-columns: 25px minmax(0, 1fr) 45px 27px repeat(3, 23px);
   gap: 3px;
   align-items: center;
 }
@@ -1630,7 +1637,7 @@ body.pc-hud-dragging {
 }
 
 .pc-phase-columns {
-  grid-template-columns: minmax(0, 1fr) 62px 34px 83px;
+  grid-template-columns: 30px minmax(0, 1fr) 62px 34px 83px;
 }
 
 .pc-moon-columns {
@@ -1718,7 +1725,7 @@ body.pc-hud-dragging {
 }
 
 .pc-settings-rows .pc-phase-row {
-  grid-template-columns: minmax(0, 1fr) 62px 34px 83px;
+  grid-template-columns: 30px minmax(0, 1fr) 62px 34px 83px;
 }
 
 .pc-moon-row {

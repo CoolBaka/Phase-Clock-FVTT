@@ -1,5 +1,25 @@
 import { safeColor } from "./calendar-utils.mjs";
 
+// Tracking is local to this world and browser, shared by both displays.
+let tracked;
+const storageKey = () => `phase-clock:moon:${game.world.id}`;
+
+export function trackedMoonId() {
+  if ( tracked === undefined ) {
+    try { tracked = localStorage.getItem(storageKey()); }
+    catch { tracked = null; }
+  }
+  return tracked;
+}
+
+export function trackMoon(id) {
+  if ( id === trackedMoonId() ) return;
+  tracked = id;
+  try { localStorage.setItem(storageKey(), id); }
+  catch { /* Continue tracking for this session. */ }
+  Hooks.callAll("phaseClockTrackedMoonChanged", id);
+}
+
 /**
  * Render the shared moon-phase glyph used by the clock and calendar.
  * The color and SVG path are generated from normalized calendar data.

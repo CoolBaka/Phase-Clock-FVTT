@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const dist = path.join(root, "dist");
 const zipPath = path.join(dist, "phase-clock.zip");
 const manifestPath = path.join(root, "module.json");
-const include = ["LICENSE", "module.json", "README.md", "lang", "scripts", "styles", "templates"];
+const include = ["LICENSE", "module.json", "README.md", "assets", "lang", "scripts", "styles", "templates"];
 
 const EOCD_SIGNATURE = 0x06054b50;
 const EOCD_SIZE = 22;

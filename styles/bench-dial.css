@@ -1,0 +1,227 @@
+/* Clockmaker's Bench – phase wheel and its companion register */
+.pc-bench .cb-dial-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 282px;
+  margin: auto;
+
+  & > svg { display: block; width: 100%; height: auto; overflow: visible; }
+  & [data-cb-arc] { cursor: pointer; }
+  & [data-cb-arc]:hover { filter: brightness(1.05); }
+  & button.cb-spoke {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    translate: -50% -50%;
+    width: var(--cb-size);
+    height: var(--cb-size);
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--cb-ink);
+    background: transparent;
+    box-shadow: none;
+
+    &:active { translate: -50% -50%; }
+    &:hover { background: #fffded4d; }
+    &:focus-visible { outline: 2px solid var(--cb-ink); outline-offset: 1px; }
+    & svg.pc-phase-symbol { width: 84%; height: 84%; max-width: 23px; max-height: 23px; stroke-width: 1.9; }
+    & .pc-phase-number { font-size: 11px; }
+    &.cb-tiny { pointer-events: none; }
+    &.cb-tiny:not(:focus-visible) { opacity: 0; }
+    &.cb-tiny:focus-visible {
+      width: 23px;
+      height: 23px;
+      color: var(--pc-green);
+      background: var(--pc-bright);
+      outline-color: var(--pc-green);
+      z-index: 1;
+    }
+  }
+  & .cb-hub {
+    position: absolute;
+    inset: 30.3%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 3px;
+    border-radius: 50%;
+    text-align: center;
+    color: #222f2d;
+    pointer-events: none;
+    container-type: inline-size;
+
+    & .pc-phase-symbol { color: color-mix(in srgb, var(--cb-hue) 73%, #211808); }
+    & svg.pc-phase-symbol { width: 26px; height: 26px; }
+    & .pc-phase-number { font: 700 18px/1.1 var(--pc-serif); }
+    & b {
+      max-width: 96%;
+      font: italic 700 clamp(14px, 17cqi, 23px)/1.2 var(--pc-serif);
+      letter-spacing: -.4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    & .cb-share { font-size: clamp(11px, 11cqi, 13px); }
+  }
+}
+
+.pc-bench .cb-register {
+  margin-top: 13px;
+  border-top: 1px solid #9a8b6a;
+
+  & > [hidden] { display: none; }
+  & .cb-register-btn {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    width: 100%;
+    height: auto;
+    min-height: 38px;
+    padding: 7px 3px 8px;
+    gap: 9px;
+    border-bottom: 1px solid var(--pc-rule);
+    border-radius: 0;
+    white-space: normal;
+    text-align: left;
+
+    & svg { flex: none; }
+    & strong { font: italic 700 18px/1.12 var(--pc-serif); letter-spacing: -.4px; color: var(--pc-text); }
+    & span { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--pc-mute); text-align: right; }
+  }
+  & .cb-regcols {
+    --cb-n: 4;
+    display: grid;
+    grid-template-columns: repeat(var(--cb-n), minmax(0, 1fr));
+    grid-template-rows: repeat(round(up, calc(var(--cb-items) / var(--cb-n)), 1), auto);
+    grid-auto-flow: column;
+    gap: 0 13px;
+    margin-top: 3px;
+    isolation: isolate;
+  }
+  & .cb-regitem {
+    display: flex;
+    align-items: center;
+    position: relative;
+    min-width: 0;
+    min-height: 29px;
+    border-bottom: 1px solid color-mix(in srgb, var(--pc-rule) 74%, var(--pc-page));
+    gap: 1px;
+    padding: 1px 2px 1px 0;
+    &:only-child { grid-column: span 2; }
+    &.cb-selected {
+      background: #dbe5d8;
+      box-shadow: inset 2px 0 var(--pc-green);
+      & button { color: var(--pc-green); font-weight: 700; }
+    }
+    &:not(.cb-selected):hover { background: #5b603f0b; }
+    &.cb-over { box-shadow: inset 0 2px var(--pc-rust); }
+    &.cb-lifting { opacity: .5; }
+    & input[type=number] {
+      flex: none;
+      width: 30px;
+      min-width: 0;
+      height: 22px;
+      min-height: 0;
+      padding: 1px 2px;
+      border: 0;
+      border-bottom: 1px dotted #b1aa91;
+      border-radius: 0;
+      background: transparent;
+      color: var(--pc-mute);
+      font: 12px/1.1 var(--pc-sans);
+      text-align: right;
+      text-overflow: clip;
+      appearance: textfield;
+      &::-webkit-inner-spin-button { appearance: none; }
+      &:hover, &:focus { background: var(--pc-bright); color: var(--pc-green); }
+      &:focus { width: 49px; }
+      &:invalid { border-color: var(--pc-rust); }
+    }
+  }
+  & .cb-regpick {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    align-self: stretch;
+    flex: 1;
+    min-width: 0;
+    min-height: 24px;
+    height: auto;
+    gap: 5px;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    font: 500 12px/1.2 var(--pc-sans);
+    color: var(--pc-text);
+    text-align: left;
+    user-select: none;
+    touch-action: pan-y;
+
+    & .cb-itemname { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    & .cb-rnum {
+      flex: none;
+      width: 18px;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      color: var(--pc-mute);
+      text-align: right;
+      cursor: grab;
+      touch-action: none;
+    }
+    & .cb-swatch {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 3px;
+      color: var(--cb-ink);
+      background: var(--cb-hue);
+      & svg.pc-phase-symbol { width: 15px; height: 15px; stroke-width: 1.95; }
+    }
+  }
+}
+
+@container bench (max-width: 680px) {
+  .pc-bench .cb-register .cb-regcols { --cb-n: 3; column-gap: 10px; }
+}
+@container bench (max-width: 552px) {
+  .pc-bench .cb-dial-wrap { max-width: 246px; }
+  .pc-bench .cb-register .cb-regcols { --cb-n: 2; column-gap: 11px; }
+}
+@container bench (max-width: 362px) {
+  .pc-bench .cb-register {
+    & .cb-regcols { column-gap: 6px; }
+    & .cb-regpick { font-size: 11px; gap: 3px; }
+    & .cb-regpick .cb-swatch { width: 17px; height: 18px; }
+    & .cb-regpick .cb-rnum { width: 15px; }
+    & .cb-regitem input[type=number] { width: 24px; padding-right: 1px; font-size: 11px; }
+    & .cb-regitem input[type=number]:focus { width: 38px; }
+    & .cb-register-btn { gap: 4px; }
+    & .cb-register-btn strong { font-size: 16px; }
+    & .cb-register-btn span { font-size: 11px; }
+    & .cb-register-btn > svg:first-child { display: none; }
+  }
+}
+@media (pointer: coarse) {
+  .pc-bench .cb-register {
+    & .cb-regpick, & .cb-regitem, & .cb-register-btn { min-height: 42px; }
+    & .cb-regitem input[type=number] { width: 38px; height: 41px; font-size: 16px; }
+    & .cb-regcols { --cb-n: 3; }
+  }
+  .pc-bench .cb-dial-wrap button.cb-spoke { pointer-events: none; }
+  @container bench (max-width: 560px) {
+    .pc-bench .cb-register .cb-regcols { --cb-n: 2; }
+  }
+  @container bench (max-width: 355px) {
+    .pc-bench .cb-register .cb-regcols { --cb-n: 1; }
+    .pc-bench .cb-register .cb-regitem:only-child { grid-column: 1; }
+  }
+}

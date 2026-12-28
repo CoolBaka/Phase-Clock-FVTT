@@ -17,9 +17,12 @@ import {
   makeId,
   safeColor
 } from "./calendar-utils.mjs";
-import { PHASE_PALETTE } from "./constants.mjs";
+import { MODULE_ID, PHASE_PALETTE, SETTINGS } from "./constants.mjs";
+import { bindMoonPreviews, deskEvents, prepareDeskView } from "./desk-calendar.mjs";
+import { DeskDayEditor } from "./desk-day-editor.mjs";
 import { phaseClockEngine } from "./engine.mjs";
-import { moonIconHtml } from "./moon-icon.mjs";
+import { bindPhaseSymbols, refreshPhaseSymbols } from "./phase-symbol-picker.mjs";
+import { moonIconHtml, trackedMoonId, trackMoon } from "./moon-icon.mjs";
 
 // Calendar cells represent a whole date, so use midday as the moon-phase sample.
 const CALENDAR_MOON_DAY_FRACTION = 0.5;
@@ -81,13 +84,23 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #displayYear = null;
   #displayMonth = null;
+  #clockDate = null;
   #selectedDay = null;
+  #retainedEditor = null;
   #dayPanelOpen = false;
   #eventDraft = null;
   #saving = false;
   #refreshAfterSave = false;
   #onStateChanged = null;
   #onDataChanged = null;
+  #layout = "desk";
+  #onMoonChanged = null;
+  #popup = null;
+  #moving = false;
+
+  get #desk() {
+    return this.#layout !== "classic";
+  }
 
   /* ---------------------------------------------------------------------- */
   /*  Static helpers                                                        */
@@ -95,6 +108,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async open() {
     if ( this.instance?.rendered ) {
+      if ( this.instance.minimized ) await this.instance.maximize();
       this.instance.bringToFront();
       return this.instance;
     }
@@ -107,17 +121,54 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( this.instance?.rendered && !this.instance.#saving ) this.instance.render();
   }
 
+  static refreshPermissions() {
+    if ( this.instance?.#desk ) this.refresh();
+  }
+
   /* ---------------------------------------------------------------------- */
   /*  Render context                                                        */
   /* ---------------------------------------------------------------------- */
+
+  _configureRenderParts(options) {
+    const parts = super._configureRenderParts(options);
+    this.#layout = game.settings.get(MODULE_ID, SETTINGS.CALENDAR_LAYOUT) ?? "desk";
+    if ( this.#desk ) {
+      parts.calendar.template = "modules/phase-clock/templates/desk-calendar.hbs";
+      // Restore scroll during refresh, never carry a long agenda's offset to a new day.
+      parts.calendar.scrollable = [
+        `.dc-month[data-month="${this.#displayYear}-${this.#displayMonth}"]`,
+        `.dc-notes[data-day="${this.#selectedDay}"] .dc-events`,
+        ".dc-dialog"
+      ];
+    }
+    else this.#popup = null;
+    return parts;
+  }
 
   async _prepareContext(options) {
     const snapshot = phaseClockEngine.getSnapshot();
     const { calendar, specialDays, events, state, date } = snapshot;
 
-    if ( this.#displayYear === null || this.#displayMonth === null ) {
+    // Paging and same-day phase updates keep the user's selection. A real
+    // date change follows the clock, including jumps over months and years.
+    // Saving a different year length can also remap the same absolute day.
+    const previous = this.#clockDate;
+    if ( !previous || state.day !== previous.absoluteDay || date.year !== previous.year
+      || date.month !== previous.month || date.day !== previous.day ) {
+      this.#clockDate = date;
       this.#displayYear = date.year;
       this.#displayMonth = date.month;
+      this.#popup = null;
+      if ( previous && !this.#desk && this.#dayPanelOpen ) {
+        // Classic edits in place. Keep an unsaved form tied to its original
+        // date while the grid and Today label move. Desk edits separately.
+        this.#retainedEditor = this.element?.querySelector("[data-day-panel][data-editing]");
+      }
+      if ( !this.#retainedEditor && (previous || this.#desk) ) {
+        this.#selectedDay = state.day;
+        this.#eventDraft = null;
+        if ( !previous ) this.#dayPanelOpen = true;
+      }
     }
     this.#displayMonth = Math.min(this.#displayMonth, calendar.months.length - 1);
     this.#displayYear = asInteger(this.#displayYear, date.year);
@@ -136,7 +187,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const schedule = getPhaseSchedule(calendar, specialDays, absoluteDay);
       const special = schedule.special;
       const dayEvents = getEventsForDate(calendar, events, cellDate);
-      const dayMoons = calendar.moons.map(moon => {
+      const dayMoons = this.#desk ? [] : calendar.moons.map(moon => {
         const view = getMoonView(moon, absoluteDay, CALENDAR_MOON_DAY_FRACTION);
         const tooltip = game.i18n.format("PHASECLOCK.Calendar.MoonTooltip", {
           moon: view.name,
@@ -157,7 +208,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if ( schedule.source === "weekday" ) classes.push("weekly-schedule");
       if ( dayEvents.length ) classes.push("has-events");
 
-      const cellEvents = dayEvents.map(event => {
+      const cellEvents = this.#desk ? deskEvents(calendar, schedule.phases, dayEvents) : dayEvents.map(event => {
         const label = getEventLabel(event);
         const description = event.description?.trim() ?? "";
         return {
@@ -170,6 +221,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       cells.push({
         blank: false,
         day: cellDate.day + 1,
+        weekdayIndex: cellDate.weekdayIndex,
         absoluteDay,
         outside,
         classes: classes.join(" "),
@@ -205,8 +257,9 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const selectedSpecial = selectedDate ? getSpecialDayForDate(calendar, specialDays, selectedDate) : null;
     const panel = selectedDate ? this.#prepareDayPanel(snapshot, selectedDate, selectedSpecial) : null;
 
-    return {
+    const context = {
       calendarName: calendar.name,
+      monthIndex: this.#displayMonth,
       monthName: calendar.months[this.#displayMonth].name,
       year: this.#displayYear,
       season: getSeasonForMonth(calendar, this.#displayMonth),
@@ -231,6 +284,11 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       noteActive: this.#dayPanelOpen,
       panel
     };
+    if ( !this.#desk ) return context;
+    return prepareDeskView({ ...context, moving: this.#moving }, snapshot, {
+      month: this.#displayMonth, selected: selectedDate, tracked: trackedMoonId(),
+      popup: this.#popup, canMove: phaseClockEngine.canChangeTime()
+    });
   }
 
   #prepareDayPanel(snapshot, selectedDate, selectedSpecial) {
@@ -262,16 +320,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       weekly: layout.source === "weekday"
     };
 
-    const draft = this.#eventDraft ? clone(this.#eventDraft) : null;
-    const repeatable = Boolean(draft && draft.repeat?.type && draft.repeat.type !== "none");
-    const repeatType = draft?.repeat?.type ?? "none";
-    const repeatInterval = Math.max(1, asInteger(draft?.repeat?.interval, 1));
-    const draftPhases = draft?.phases ?? [];
-    const eventStart = draft
-      ? { year: draft.year, month: draft.month, day: draft.day }
-      : { year: selectedDate.year, month: selectedDate.month, day: selectedDate.day };
-
-    return {
+    const panel = {
       selectedLabel: formatDateLong(calendar, selectedAbs),
       selectedMonth: selectedDate.monthName,
       selectedOrdinal: selectedDate.day + 1,
@@ -285,7 +334,20 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         repeatYearly: selectedSpecial ? selectedSpecial.repeatYearly !== false : true
       },
       schedule,
-      specialPhases,
+      specialPhases
+    };
+    if ( this.#desk ) return { ...panel, events: deskEvents(calendar, specialPhases, eventsForDay) };
+
+    const draft = this.#eventDraft ? clone(this.#eventDraft) : null;
+    const repeatable = Boolean(draft && draft.repeat?.type && draft.repeat.type !== "none");
+    const repeatType = draft?.repeat?.type ?? "none";
+    const repeatInterval = Math.max(1, asInteger(draft?.repeat?.interval, 1));
+    const draftPhases = draft?.phases ?? [];
+    const eventStart = draft
+      ? { year: draft.year, month: draft.month, day: draft.day }
+      : { year: selectedDate.year, month: selectedDate.month, day: selectedDate.day };
+    return {
+      ...panel,
       events: eventsForDay.map(event => {
         const displayName = getEventLabel(event);
         return {
@@ -333,24 +395,65 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   _onRender(context, options) {
-    this.#bindDayPanel();
+    this.element.classList.toggle("desk-calendar", this.#desk);
+    this.element.classList.toggle("desk-themed", this.#layout === "desk-themed");
+    if ( this.#desk ) this.#bindDesk(context);
+    else if ( this.#retainedEditor ) this.element.querySelector("[data-day-panel]")?.replaceWith(this.#retainedEditor);
+    else this.#bindDayPanel();
+    this.#retainedEditor = null;
     this.element.classList.toggle("pc-saving", this.#saving);
-    this.#applyWindowWidth();
+    if ( !this.minimized ) this.#applyWindowWidth(context.weekLength, options);
   }
 
-  #applyWindowWidth() {
-    const weekLength = phaseClockEngine.calendar.weekdays.length;
+  #applyWindowWidth(weekLength, options) {
     const gridWidth = (weekLength * 58) + (Math.max(0, weekLength - 1) * 5);
     const baseWidth = gridWidth + 32 + 68 + 2 + 10;
-    const target = baseWidth + (this.#dayPanelOpen ? 322 : 0);
-    if ( Math.abs(Number(this.position.width) - target) > 1 ) {
-      this.setPosition({ width: target });
+    const deskWidth = Math.max(548, 48 + weekLength * 69) + (this.#dayPanelOpen ? 418 : 0);
+    const target = this.#desk ? deskWidth : baseWidth + (this.#dayPanelOpen ? 322 : 0);
+    if ( options.position ) options.position.width = target;
+    else if ( this.position.width !== target ) this.setPosition({ width: target, height: "auto" });
+  }
+
+  #bindDesk(context) {
+    const root = this.element.querySelector(".pc-desk");
+    if ( context.hasMoons && !context.modal ) bindMoonPreviews(root, phaseClockEngine.calendar, context.focusMoon.id);
+    const header = root.querySelector(".dc-head");
+    const interactive = event => event.target.closest("button, label, select");
+    header.addEventListener("pointerdown", event => {
+      if ( event.button !== 0 || interactive(event) ) return;
+      const { left, top } = this.position;
+      const move = next => this.setPosition({
+        left: left + next.clientX - event.clientX,
+        top: top + next.clientY - event.clientY
+      });
+      header.setPointerCapture(event.pointerId);
+      header.addEventListener("pointermove", move);
+      header.addEventListener("lostpointercapture", () => header.removeEventListener("pointermove", move), { once: true });
+    });
+    header.addEventListener("dblclick", event => {
+      if ( !interactive(event) ) this.minimize();
+    });
+    root.querySelector("[data-season]")?.addEventListener("change", event => {
+      this.#displayMonth = Number(event.target.value);
+      this.render();
+    });
+    const dialog = root.querySelector(".dc-dialog");
+    if ( dialog ) {
+      dialog.addEventListener("keydown", event => {
+        if ( event.key !== "Escape" ) return;
+        event.stopPropagation();
+        event.preventDefault();
+        this.#popup = null;
+        this.render();
+      });
+      if ( !dialog.contains(root.ownerDocument.activeElement) ) dialog.focus({ preventScroll: true });
     }
   }
 
   _onFirstRender(context, options) {
     this.#onStateChanged = () => {
-      if ( this.#saving || this.#dayPanelOpen ) return;
+      if ( this.#saving ) return;
+      if ( !this.#desk && this.#dayPanelOpen && this.#clockDate?.absoluteDay === phaseClockEngine.state.day ) return;
       this.render();
     };
     this.#onDataChanged = payload => {
@@ -359,26 +462,36 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         return;
       }
       if ( payload?.type === "calendar" ) {
-        this.#dayPanelOpen = false;
+        if ( !this.#desk ) this.#dayPanelOpen = false;
+        this.#popup = null;
         this.#eventDraft = null;
         this.render();
         return;
       }
-      if ( !this.#dayPanelOpen ) this.render();
+      if ( this.#desk || !this.#dayPanelOpen ) this.render();
     };
     Hooks.on("phaseClockStateChanged", this.#onStateChanged);
     Hooks.on("phaseClockDataChanged", this.#onDataChanged);
+    this.#onMoonChanged = () => { if ( this.#desk && !this.#popup ) this.render(); };
+    Hooks.on("phaseClockTrackedMoonChanged", this.#onMoonChanged);
   }
 
   _onClose(options) {
     if ( this.#onStateChanged ) Hooks.off("phaseClockStateChanged", this.#onStateChanged);
     if ( this.#onDataChanged ) Hooks.off("phaseClockDataChanged", this.#onDataChanged);
+    if ( this.#onMoonChanged ) Hooks.off("phaseClockTrackedMoonChanged", this.#onMoonChanged);
     if ( this.constructor.instance === this ) this.constructor.instance = null;
   }
 
   #bindDayPanel() {
     const panel = this.element?.querySelector("[data-day-panel]");
     if ( !panel ) return;
+    bindPhaseSymbols(panel);
+    const markEditing = () => panel.setAttribute("data-editing", "");
+    panel.addEventListener("input", markEditing, { once:true });
+    panel.addEventListener("click", event => {
+      if ( event.target.closest("[data-action$=SpecialPhase], .pc-symbol-palette button") ) markEditing();
+    });
 
     const specialToggle = panel.querySelector("[data-special-toggle]");
     specialToggle?.addEventListener("change", event => {
@@ -421,8 +534,10 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     this.#displayMonth = month;
     this.#displayYear = year;
-    this.#selectedDay = null;
-    this.#dayPanelOpen = false;
+    if ( !this.#desk ) {
+      this.#selectedDay = null;
+      this.#dayPanelOpen = false;
+    }
     this.#eventDraft = null;
     this.render();
   }
@@ -435,11 +550,62 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#changeMonth(1);
   }
 
+  _onClickAction(event, target) {
+    if ( !this.#desk || event.button !== 0 ) return super._onClickAction(event, target);
+    const { action, absoluteDay, moonId } = target.dataset;
+    switch ( action ) {
+      case "today":
+      case "back": {
+        if ( action === "today" ) {
+          this.#selectedDay = phaseClockEngine.state.day;
+          this.#dayPanelOpen = true;
+        }
+        if ( this.#selectedDay === null ) return;
+        const date = dateFromAbsolute(phaseClockEngine.calendar, this.#selectedDay);
+        this.#displayYear = date.year;
+        this.#displayMonth = date.month;
+        break;
+      }
+      case "clear":
+        this.#selectedDay = null;
+        this.#dayPanelOpen = false;
+        break;
+      case "more":
+        this.#selectedDay = Number(absoluteDay);
+        this.#dayPanelOpen = true;
+        this.#popup = { type: "agenda" };
+        break;
+      case "moons":
+        this.#popup = { type: "moons", day: absoluteDay === undefined ? null : Number(absoluteDay) };
+        break;
+      case "track":
+        trackMoon(moonId);
+        this.#popup = null;
+        break;
+      case "agenda":
+      case "phases":
+      case "move":
+        if ( this.#selectedDay === null ) return;
+        this.#popup = { type: action };
+        break;
+      case "dismiss":
+        this.#popup = null;
+        break;
+      case "editDay":
+      case "newEvent":
+        if ( !game.user.isGM || this.#selectedDay === null ) return;
+        return DeskDayEditor.open(this.#selectedDay, { addEvent: action === "newEvent" });
+      default:
+        return super._onClickAction(event, target);
+    }
+    this.render();
+  }
+
   static #onSelectDay(event, target) {
     const absoluteDay = Number(target.dataset.absoluteDay);
     if ( !Number.isFinite(absoluteDay) ) return;
+    this.#dayPanelOpen = this.#desk && (this.#dayPanelOpen || this.#selectedDay === null || this.#selectedDay === absoluteDay);
     this.#selectedDay = absoluteDay;
-    this.#dayPanelOpen = false;
     this.#eventDraft = null;
     this.render();
   }
@@ -479,6 +645,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       PHASE_PALETTE[(count - 1) % PHASE_PALETTE.length]
     );
     rows.append(fragment);
+    refreshPhaseSymbols(rows);
   }
 
   static #onRemoveSpecialPhase(event, target) {
@@ -490,6 +657,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return;
     }
     target.closest(".pc-phase-row")?.remove();
+    refreshPhaseSymbols(rows);
   }
 
   static #onMoveSpecialPhase(event, target) {
@@ -502,12 +670,14 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     else if ( direction > 0 && row.nextElementSibling ) {
       row.parentElement.insertBefore(row.nextElementSibling, row);
     }
+    refreshPhaseSymbols(row.parentElement);
   }
 
   #readSpecialPhases() {
     const rows = this.element.querySelectorAll("[data-special-phase-rows] .pc-phase-row");
     return Array.from(rows).map((row, index) => ({
       id: row.querySelector("[data-phase-id]")?.value?.trim() || "",
+      symbol: row.querySelector("[data-phase-symbol]").value,
       name: row.querySelector("[data-phase-name]")?.value?.trim()
         || game.i18n.format("PHASECLOCK.Settings.NewPhase", { number: index + 1 }),
       length: Math.max(0.1, Number(row.querySelector("[data-phase-length]")?.value) || 1),
@@ -628,6 +798,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     try {
       await phaseClockEngine.saveSpecialDays(specialDays);
       if ( eventData ) await phaseClockEngine.saveEvents(events);
+      panel.removeAttribute("data-editing");
       this.#eventDraft = null;
       this.#refreshAfterSave = false;
     }
@@ -646,6 +817,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static #onEditEvent(event, target) {
     if ( !game.user.isGM ) return;
     const id = target.dataset.eventId;
+    if ( this.#desk ) return DeskDayEditor.open(this.#selectedDay, { eventId: id });
     const found = phaseClockEngine.events.find(entry => entry.id === id);
     if ( !found ) return;
     this.#eventDraft = clone(found);
@@ -679,8 +851,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( !confirmed ) return;
 
     try {
-      const events = clone(phaseClockEngine.events).filter(entry => entry.id !== id);
-      await phaseClockEngine.saveEvents(events);
+      await phaseClockEngine.saveEvents(events => events.filter(entry => entry.id !== id));
       if ( this.#eventDraft?.id === id ) this.#eventDraft = null;
       this.render();
     }
@@ -699,12 +870,23 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ui.notifications.info(game.i18n.localize("PHASECLOCK.Calendar.SelectDayFirst"));
       return;
     }
+    if ( this.#moving ) return;
+    const target = this.#selectedDay;
+    this.#moving = true;
+    if ( this.#desk ) {
+      this.#popup = null;
+      this.render();
+    }
     try {
-      await phaseClockEngine.jumpToDayStart(this.#selectedDay);
+      await phaseClockEngine.jumpToDayStart(target);
     }
     catch ( error ) {
       console.error("Phase Clock | Failed to jump to day", error);
       ui.notifications.error(error.message);
+    }
+    finally {
+      this.#moving = false;
+      if ( this.#desk && this.rendered ) this.render();
     }
   }
 

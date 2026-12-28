@@ -131,10 +131,11 @@
                       <span>{{localize "PHASECLOCK.Calendar.PhasesForDay"}}</span>
                       <span class="pc-muted">{{localize "PHASECLOCK.Calendar.LengthChangesSlice"}}</span>
                     </div>
-                    <div class="pc-phase-rows" data-special-phase-rows>
+                    <div class="pc-phase-rows" data-special-phase-rows data-symbol-rows>
                       {{#each panel.specialPhases}}
                         <div class="pc-phase-row">
                           <input type="hidden" data-phase-id value="{{id}}">
+                          <button type="button" data-phase-symbol value="{{symbol}}"></button>
                           <input type="text" data-phase-name value="{{name}}"
                                  aria-label="{{localize 'PHASECLOCK.Calendar.PhaseNameAria'}}"
                                  placeholder="{{localize 'PHASECLOCK.Calendar.PhaseNamePlaceholder'}}">
@@ -166,6 +167,7 @@
                     <template data-special-phase-template>
                       <div class="pc-phase-row">
                         <input type="hidden" data-phase-id value="">
+                        <button type="button" data-phase-symbol value="number"></button>
                         <input type="text" data-phase-name
                                value="{{localize 'PHASECLOCK.Settings.PhasePlaceholder'}}"
                                aria-label="{{localize 'PHASECLOCK.Calendar.PhaseNameAria'}}"
