@@ -74,6 +74,19 @@ test("alarms fire when a forward jump skips their phase", async () => {
   assert.equal(saved[0][0].key, "skipped:0");
 });
 
+test("removing a calendar date never sends its alarm on an earlier day", async () => {
+  reset();
+  const short = normalizeCalendar({ ...DEFAULT_CALENDAR, leapYear: { every: 0, days: 0 } });
+  const events = normalizeEvents([{
+    id: "leap", year: 0, month: 1, day: 28, description: "Leap day", phases: ["day"], alarm: true
+  }], short);
+  const result = await processAlarms({
+    calendar: short, specialDays: [], events, previous: { day: 57, phase: 0 }, current: { day: 60, phase: 0 }
+  });
+  assert.equal(result.due.length, 0);
+  assert.equal(messages.length, 0);
+});
+
 test("an alarm that already fired is not posted again", async () => {
   reset();
   const events = normalizeEvents([{
@@ -163,6 +176,23 @@ test("a transient chat failure is retried", async () => {
   assert.match(messages[1].content, /Retry alarm/);
   assert.deepEqual(marked, ["after", "retry"]);
   assert.deepEqual(order, ["chat", "chat", "save"]);
+});
+
+test("retrying a chat write keeps a card already received after a lost acknowledgement", async () => {
+  reset();
+  createImpl = async message => {
+    game.messages.contents.push(message);
+    throw new Error("Chat acknowledgement lost");
+  };
+  const events = alarmEvent("late", "Late card", ["day"]);
+  const marked = [];
+  const result = await processAlarms({
+    calendar, specialDays: [], events, previous: { day: 0, phase: 0 }, current: { day: 0, phase: 4 },
+    markFired: async fired => marked.push(...fired.map(item => item.key)), retryDelayMs: 0
+  });
+  assert.equal(game.messages.contents.length, 1);
+  assert.equal(result.failed.length, 0);
+  assert.deepEqual(marked, ["late:0"]);
 });
 
 test("a failed alarm does not block later alarms and is not marked fired", async () => {

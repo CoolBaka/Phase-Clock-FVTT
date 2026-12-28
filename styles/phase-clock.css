@@ -96,6 +96,10 @@
   font-family: var(--pc-font-heading);
 }
 
+.phase-clock.application > .window-header button.header-control {
+  color: inherit;
+}
+
 .phase-clock .window-title {
   color: color-mix(in srgb, var(--pc-header-text) calc(var(--pc-header-text-opacity) * 100%), transparent);
   font-family: var(--pc-font-heading);
@@ -771,6 +775,18 @@ body.pc-hud-dragging {
   pointer-events: none;
 }
 
+.pc-day-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: 600 11px/12px var(--pc-calendar-font);
+  color: var(--pc-text);
+  pointer-events: auto;
+  cursor: help;
+}
+
+.pc-day-count i { margin: 0; font-size: 9px; }
+
 .pc-day-moon {
   display: inline-flex;
   align-items: center;
@@ -1331,19 +1347,32 @@ body.pc-hud-dragging {
   outline: none;
 }
 
+/* Keep the action label readable on both light and dark accents. */
 .pc-primary {
+  --pc-action-text: #20160c;
   padding: 9px 16px;
   border: 1px solid color-mix(in srgb, var(--pc-accent) 76%, black 10%);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pc-accent) 92%, white 8%), var(--pc-accent));
-  color: #20160c;
+  background: var(--pc-accent);
+  color: var(--pc-action-text);
   font-size: 12px;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+}
+
+[data-phase-clock-theme="cream"] .pc-primary,
+[data-phase-clock-theme="spring"] .pc-primary {
+  --pc-action-text: white;
+}
+
+@supports (color: contrast-color(white)) {
+  :root .phase-clock .pc-primary {
+    --pc-action-text: contrast-color(var(--pc-accent));
+  }
 }
 
 .pc-primary:hover,
 .pc-primary:focus-visible {
   transform: translateY(-1px);
-  color: #140e08;
+  color: var(--pc-action-text);
   outline: 2px solid color-mix(in srgb, var(--pc-accent) 30%, transparent);
   outline-offset: 1px;
 }

@@ -1,7 +1,7 @@
 import { MODULE_ID, SEASON_THEME_IDS } from "./constants.mjs";
 import {
   clamp, formatDateLong, formatDateShort, getEventsForDate, getMoonView, getPhaseAtProgress,
-  getPhaseCenterProgress, getSeasonForMonth, resolveClockPhaseClick, safeColor, safeIconClass
+  getPhaseCenterProgress, getPhasesForAbsolute, getSeasonForMonth, resolveClockPhaseClick, safeColor, safeIconClass
 } from "./calendar-utils.mjs";
 import { deskEvents } from "./desk-calendar.mjs";
 import { moonIconHtml, trackedMoonId, trackMoon } from "./moon-icon.mjs";
@@ -14,12 +14,13 @@ const join = (...labels) => labels.filter(Boolean).join(" · ");
 
 function label(button, value) {
   button.setAttribute("aria-label", value);
-  button.dataset.tooltip = value;
+  button.dataset.tooltipText = value;
 }
 
-function control(action, body, title, attrs="") {
+function control(action, body, title, attrs="", tooltipHtml="") {
+  const tooltip = tooltipHtml ? `data-tooltip-html="${escape(tooltipHtml)}"` : `data-tooltip-text="${escape(title)}"`;
   return `<button type="button" data-ticket="${action}" ${attrs}
-    aria-label="${escape(title)}" data-tooltip="${escape(title)}">${body}</button>`;
+    aria-label="${escape(title)}" ${tooltip}>${body}</button>`;
 }
 
 function link(action, icon, key, attrs="") {
@@ -31,13 +32,14 @@ function link(action, icon, key, attrs="") {
 export function ticketSlots(layout, events, width) {
   const assigned = new Map(layout.phases.map(p => [p.id, []]));
   for ( const event of events ) {
-    for ( const id of event.phases ) assigned.get(id)?.push(event);
+    for ( const id of new Set(event.phases) ) assigned.get(id)?.push(event);
   }
   return layout.entries.map(entry => {
-    const pixels = (entry.end - entry.start) * width;
+    const fraction = entry.end - entry.start;
+    const pixels = fraction * width;
     const items = assigned.get(entry.phase.id);
     return {
-      ...entry, items, pixels,
+      ...entry, items, fraction, pixels,
       tick: pixels < 15,
       named: layout.entries.length === 2 && pixels >= 78,
       group: items.length > Math.max(1, Math.floor(pixels / 10))
@@ -53,21 +55,42 @@ export function visibleMoons(moons, id) {
 function phaseColors(element, phase) {
   const color = safeColor(phase.color);
   element.style.setProperty("--st-paint", color);
-  let hex = color.slice(1);
-  if ( hex.length === 3 ) hex = [...hex].map(c => c + c).join("");
-  const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+  // Imported calendars can also use shorthand hex, RGB and HSL colors.
+  let channels;
+  if ( color.startsWith("#") ) {
+    const hex = color.length <= 5 ? color.slice(1).replace(/./g, "$&$&") : color.slice(1);
+    channels = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+  } else {
+    const swatch = element.ownerDocument.createElement("span").style;
+    swatch.color = color;
+    channels = swatch.color.match(/[\d.]+/g)?.map(Number) ?? [255, 255, 255];
+  }
+  const [r, g, b] = channels;
   element.style.setProperty("--st-letter", (299*r + 587*g + 114*b) < 135000 ? "#fff7e2" : "#352719");
 }
 
-function eventMarkers({ items, index, group, pixels }) {
+// A dense tick may represent an entire agenda. Keep its hover preview short,
+// with the full descriptions one click away.
+export function ticketEventSummary(items) {
+  const lines = items.slice(0, 3).map(item => {
+    const name = item.displayName;
+    return name.length > 60 ? name.slice(0, 59) + "…" : name;
+  });
+  if ( items.length > lines.length ) lines.push(`+${items.length - lines.length} ${text("Desk.More")}`);
+  return lines;
+}
+
+function eventMarkers({ items, phase, index, group, pixels }) {
   if ( !items.length ) return "";
   const buttons = (group ? [null] : items).map(event => {
     const alarm = event ? event.alarm : items.some(item => item.alarm);
-    const title = event?.tooltip ?? items.map(item => item.tooltip).join("\n");
+    const title = event?.tooltip ?? join(phase.name, text("Common.Events"), String(items.length),
+      alarm && text("Desk.ChatAlarm"));
+    const tooltip = group ? [`<strong>${escape(title)}</strong>`, ...ticketEventSummary(items).map(escape)].join("<br>") : "";
     const count = group && pixels >= 22 ? items.length : "";
     const attrs = `class="st-marker${alarm ? " alarm" : ""}" data-index="${index}"`
       + (event ? ` data-event-id="${escape(event.id)}"` : "");
-    return control("events", count, title, attrs);
+    return control("events", count, title, attrs, tooltip);
   });
   return `<div class="st-marks">${buttons.join("")}</div>`;
 }
@@ -102,6 +125,14 @@ export class StationTicket {
     this.#panel = root.querySelector(".st-popup");
     this.#select = selectPhase;
     const { signal } = this.#abort;
+    // Releasing pointer capture on a marker emits another pointerenter after
+    // the click. Cancel that new hover so it cannot cover the open agenda.
+    root.addEventListener("pointerenter", event => {
+      if ( this.#panel.matches(":popover-open") && !this.#panel.contains(event.target)
+        && event.target.matches("[data-tooltip], [data-tooltip-html], [data-tooltip-text]") ) {
+        game.tooltip?.deactivate();
+      }
+    }, { capture: true, signal });
     root.addEventListener("click", event => {
       const button = event.target.closest("button[data-ticket]");
       if ( !button ) return;
@@ -123,7 +154,7 @@ export class StationTicket {
         this.#drawStrip();
         this.showPhase(this.#active);
       }
-      this.#placePanel();
+      this.placePanel();
     });
     this.#size.observe(this.#rail);
     this.#size.observe(this.#panel);
@@ -187,7 +218,9 @@ export class StationTicket {
     }).join("");
     for ( const slot of slots ) {
       const cell = strip.children[slot.index];
-      cell.style.flexGrow = String(slot.phase.length);
+      // Flex leaves space unassigned when the sum of grow factors is below 1.
+      // Use the same normalized spans as the clock hand and hit testing.
+      cell.style.flexBasis = slot.fraction * 100 + "%";
       phaseColors(cell, slot.phase);
       slot.cell = cell;
     }
@@ -209,7 +242,7 @@ export class StationTicket {
       key.setAttribute("aria-pressed", String(slot.index === index));
       const inspect = slot.index === index || slot.tick;
       label(key, join(slot.phase.name + " ×" + slot.phase.length, text(inspect ? "Common.Events" : "Ticket.Set"),
-        !inspect && slot.index < index && text("Ticket.Tomorrow"), ...slot.items.map(e => e.displayName)));
+        !inspect && slot.index < index && text("Ticket.Tomorrow"), ...ticketEventSummary(slot.items)));
     }
     const progress = getPhaseCenterProgress(this.#layout, index);
     this.#moons = this.#calendar.moons.map(m => getMoonView(m, this.#day, progress));
@@ -223,7 +256,7 @@ export class StationTicket {
     button.hidden = !shown.length;
     const extra = this.#moons.length - shown.length;
     button.classList.toggle("st-few", shown.length > 1);
-    button.innerHTML = shown.map(m => `<span data-tooltip="${escape(moonLabel(m))}">${moonIconHtml(m)}</span>`).join("")
+    button.innerHTML = shown.map(m => `<span data-tooltip-text="${escape(moonLabel(m))}">${moonIconHtml(m)}</span>`).join("")
       + (extra ? `<b>+${extra}</b>` : "");
     label(button, join(...shown.map(moonLabel), text("Desk.Moons") + " · " + this.#moons.length));
   }
@@ -238,13 +271,15 @@ export class StationTicket {
       { day: this.#day, phase: this.#active }, index);
     if ( !target ) return this.#slots[this.#active].phase.name;
     const date = formatDateShort(this.#calendar, target.day);
-    const name = target.missing ? text("Ticket.FirstPhase") : this.#slots[index].phase.name;
-    return join(date, name);
+    const destination = target.day === this.#day ? this.#layout.phases
+      : getPhasesForAbsolute(this.#calendar, this.#specialDays, target.day);
+    return join(date, target.missing && text("Ticket.FirstPhase"), destination[target.phase].name);
   }
 
   preview(x) {
-    const rect = this.#rail.getBoundingClientRect();
+    const rect = this.#rail.querySelector(".st-slots").getBoundingClientRect();
     const { index } = getPhaseAtProgress(this.#layout, (x - rect.left) / rect.width);
+    if ( index === this.#selected ) return;
     this.#selected = index;
     for ( const slot of this.#slots ) slot.cell.classList.toggle("st-prospect", slot.index === index);
     this.setPointer(getPhaseCenterProgress(this.#layout, index));
@@ -267,7 +302,7 @@ export class StationTicket {
 
   // Native light dismissal and the top layer keep the popup clear of Foundry
   // window clipping and let users inspect a list without handling canvas input.
-  #placePanel() {
+  placePanel() {
     const panel = this.#panel;
     if ( !panel.matches(":popover-open") ) return;
     const hud = this.#root.getBoundingClientRect();
@@ -279,6 +314,9 @@ export class StationTicket {
   }
 
   #open(title, body, footer="") {
+    // Foundry schedules hover tooltips independently of native popovers.
+    // Cancel both active and pending ones before showing the agenda.
+    game.tooltip?.deactivate();
     const panel = this.#panel;
     const date = formatDateLong(this.#calendar, this.#day);
     panel.setAttribute("aria-label", title);
@@ -286,7 +324,7 @@ export class StationTicket {
       ${control("close", '<i class="fa-solid fa-xmark"></i>', text("Common.Close"))}</header>
       <div class="st-list">${body}</div>${footer ? `<footer>${footer}</footer>` : ""}`;
     if ( !panel.matches(":popover-open") ) panel.showPopover();
-    this.#placePanel();
+    this.placePanel();
     panel.querySelector('button[data-ticket="close"]').focus({ preventScroll: true });
     const target = panel.querySelector('details[open], [aria-pressed="true"], [aria-current="true"]');
     target?.scrollIntoView({ block: "nearest" });

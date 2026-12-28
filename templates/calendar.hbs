@@ -39,9 +39,15 @@
               <span class="pc-day-number">{{day}}</span>
               {{#if moons.length}}
                 <span class="pc-day-moons">
+                  {{#if moonSummary}}
+                    <span class="pc-day-count" data-tooltip-html="{{moonSummary}}" aria-label="{{localize 'PHASECLOCK.Settings.Moons'}} · {{moons.length}}">
+                      <i class="fa-solid fa-moon"></i>{{moons.length}}
+                    </span>
+                  {{else}}
                   {{#each moons}}
                     <span class="pc-day-moon" data-tooltip="{{tooltip}}" aria-label="{{tooltip}}">{{{icon}}}</span>
                   {{/each}}
+                  {{/if}}
                 </span>
               {{/if}}
               {{#if hasMarkers}}
@@ -54,10 +60,16 @@
                     <span class="pc-day-marker pc-day-marker-weekly" data-tooltip="{{weeklyTooltip}}"
                           aria-label="{{weeklyTooltip}}"><i class="fa-solid fa-calendar-week"></i></span>
                   {{/if}}
-                  {{#each events}}
-                    <span class="pc-day-marker pc-day-marker-event" data-tooltip="{{tooltip}}"
-                          aria-label="{{tooltip}}"><i class="fa-solid fa-calendar-day"></i></span>
-                  {{/each}}
+                  {{#if eventSummary}}
+                    <span class="pc-day-count pc-day-marker-event" data-tooltip-html="{{eventSummary}}" aria-label="{{localize 'PHASECLOCK.Calendar.Events'}} · {{events.length}}">
+                      <i class="fa-solid fa-calendar-day"></i>{{events.length}}
+                    </span>
+                  {{else}}
+                    {{#each events}}
+                      <span class="pc-day-marker pc-day-marker-event" data-tooltip-text="{{tooltip}}"
+                            aria-label="{{tooltip}}"><i class="fa-solid fa-calendar-day"></i></span>
+                    {{/each}}
+                  {{/if}}
                 </span>
               {{/if}}
               {{#if current}}<span class="pc-day-current-marker"></span>{{/if}}
@@ -115,7 +127,6 @@
                 </label>
 
                 <div class="pc-special-settings" data-special-settings {{#unless panel.special.checked}}hidden{{/unless}}>
-                  <input type="hidden" data-special-id value="{{panel.special.id}}">
                   <label class="pc-field">
                     <span>{{localize "PHASECLOCK.Calendar.SpecialDayName"}}</span>
                     <input type="text" data-special-name value="{{panel.special.name}}"
@@ -139,7 +150,7 @@
                           <input type="text" data-phase-name value="{{name}}"
                                  aria-label="{{localize 'PHASECLOCK.Calendar.PhaseNameAria'}}"
                                  placeholder="{{localize 'PHASECLOCK.Calendar.PhaseNamePlaceholder'}}">
-                          <input type="number" data-phase-length value="{{length}}" min="0.1" step="0.1"
+                          <input type="number" data-phase-length value="{{length}}" min="0.1" step="0.01"
                                  aria-label="{{localize 'PHASECLOCK.Calendar.PhaseLengthAria'}}"
                                  title="{{localize 'PHASECLOCK.Settings.RelativePhaseLength'}}">
                           <input type="color" data-phase-color value="{{color}}"
@@ -172,7 +183,7 @@
                                value="{{localize 'PHASECLOCK.Settings.PhasePlaceholder'}}"
                                aria-label="{{localize 'PHASECLOCK.Calendar.PhaseNameAria'}}"
                                placeholder="{{localize 'PHASECLOCK.Calendar.PhaseNamePlaceholder'}}">
-                        <input type="number" data-phase-length value="1" min="0.1" step="0.1"
+                        <input type="number" data-phase-length value="1" min="0.1" step="0.01"
                                aria-label="{{localize 'PHASECLOCK.Calendar.PhaseLengthAria'}}"
                                title="{{localize 'PHASECLOCK.Settings.RelativePhaseLength'}}">
                         <input type="color" data-phase-color value="#d9a441"
@@ -262,11 +273,6 @@
                 </label>
 
                 <div class="pc-event-form" data-event-form {{#unless panel.eventOpen}}hidden{{/unless}}>
-                  <input type="hidden" data-event-id value="{{panel.eventId}}">
-                  <input type="hidden" data-event-start-year value="{{panel.eventStart.year}}">
-                  <input type="hidden" data-event-start-month value="{{panel.eventStart.month}}">
-                  <input type="hidden" data-event-start-day value="{{panel.eventStart.day}}">
-
                   <label class="pc-field">
                     <span>{{localize "PHASECLOCK.Common.Name"}}</span>
                     <input type="text" data-event-name value="{{panel.eventName}}"

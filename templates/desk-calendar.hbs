@@ -39,7 +39,7 @@
 {{#*inline "phaseBar"}}
   <span class="dc-bar">
     {{#each panel.specialPhases}}
-      <span style="flex:{{length}};background:{{color}}" title="{{name}} × {{length}}"></span>
+      <span style="flex:calc({{length}} * 10);background:{{color}}" title="{{name}} × {{length}}"></span>
     {{/each}}
   </span>
 {{/inline}}

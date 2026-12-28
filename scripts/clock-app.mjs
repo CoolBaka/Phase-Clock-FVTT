@@ -7,12 +7,15 @@ import {
   formatDateLong,
   getEventLabel,
   getEventsForDate,
+  getMoonView,
   getPhaseAtProgress,
   getPhaseCenterProgress,
+  getSeasonForMonth,
   resolveClockPhaseClick,
-  safeColor
+  safeColor,
+  safeIconClass
 } from "./calendar-utils.mjs";
-import { phaseClockEngine } from "./engine.mjs";
+import { phaseClockEngine, TimeChangeDenied } from "./engine.mjs";
 import { moonIconHtml } from "./moon-icon.mjs";
 import { MODULE_ID, SETTINGS } from "./constants.mjs";
 import { StationTicket } from "./station-ticket.mjs";
@@ -22,7 +25,75 @@ const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
 
 const GEOMETRY = Object.freeze({ cx: 110, cy: 117, radius: 90 });
 const VIEWBOX = Object.freeze({ width: 220, height: 128 });
-const INNER_RADIUS = 67.5;
+const MARKER_RADIUS = 79;
+
+function markerPosition(progress, radius=MARKER_RADIUS) {
+  const angle = (1 + progress) * Math.PI;
+  const x = GEOMETRY.cx + radius * Math.cos(angle);
+  const y = GEOMETRY.cy + radius * Math.sin(angle);
+  return `left:${(x * 100 / VIEWBOX.width).toFixed(2)}%;top:${(y * 100 / VIEWBOX.height).toFixed(2)}%`;
+}
+
+function eventTooltip(event) {
+  const label = getEventLabel(event);
+  const description = event.description?.trim();
+  const title = `<strong>${escape(label)}</strong>`;
+  return description && description !== label ? title + "<br>" + escape(description).replaceAll("\n", "<br>") : title;
+}
+
+function moonLabel(moon, key="MoonTooltip") {
+  return game.i18n.format("PHASECLOCK.Clock." + key, {
+    moon: moon.name, phase: game.i18n.localize("PHASECLOCK.Desk.Moon" + moon.phaseIndex),
+    percent: moon.illuminationPercent
+  });
+}
+
+// Use a single arc budget for events and moons. A group has one hover target
+// containing every description, instead of many icons stacked at the same point.
+export function classicMarkers(layout, moons, events) {
+  const moonIcons = [], markers = [];
+  for ( const entry of layout.entries ) {
+    const items = events.filter(event => event.phases.includes(entry.phase.id));
+    const lunar = entry.index === layout.entries.length - 1 ? moons : [];
+    if ( !items.length && !lunar.length ) continue;
+    const center = (entry.start + entry.end) / 2;
+    const arc = (entry.end - entry.start) * Math.PI * MARKER_RADIUS;
+    const group = items.length > 1 && items.length * 16 + (lunar.length ? 10 : 0) > arc;
+    const eventRows = group ? [items] : items.map(item => [item]);
+    const eventSize = clamp(Math.floor(arc) - 2, 9, 14);
+    const eventWidth = eventRows.length * (eventSize + 2);
+    const stacked = lunar.length && items.length && arc < eventWidth + 10;
+    const moonRoom = arc - eventWidth;
+    const moonCount = Math.min(lunar.length, Math.max(1, Math.floor(moonRoom / 10)));
+    const moonSize = clamp(Math.floor(moonRoom / (moonCount || 1)) - 2, 8, 17);
+    const total = eventWidth + moonCount * (moonSize + 2);
+    const position = (px, radius) => stacked ? markerPosition(center, radius)
+      : markerPosition(center + (px - total / 2) / (Math.PI * MARKER_RADIUS));
+
+    eventRows.forEach((row, i) => {
+      const style = position((i + .5) * (eventSize + 2), 83);
+      const tooltip = row.map(eventTooltip).join("<br>");
+      const id = group ? "" : `data-event-id="${escape(row[0].id)}"`;
+      const icon = group ? row.length : '<i class="fa-solid fa-calendar-day"></i>';
+      const label = row.map(event => {
+        const name = getEventLabel(event);
+        return event.description && event.description !== name ? name + ": " + event.description : name;
+      }).join(" · ");
+      markers.push(`<div class="pc-phase-event" style="${style};width:${eventSize}px;height:${eventSize}px"
+        ${id} data-tooltip-html="${escape(tooltip)}" aria-label="${escape(label)}">${icon}</div>`);
+    });
+
+    for ( let i = 0; i < moonCount; i++ ) {
+      const style = position(eventWidth + (i + .5) * (moonSize + 2), 71);
+      const row = i === moonCount - 1 ? lunar.slice(i) : [lunar[i]];
+      const tooltip = row.map(moon => escape(moonLabel(moon))).join("<br>");
+      const aria = row.map(moon => moonLabel(moon, "MoonAria")).join(" · ");
+      moonIcons.push(`<div class="pc-moon" style="${style};--pc-moon-size:${moonSize}px"
+        data-tooltip-html="${escape(tooltip)}" aria-label="${escape(aria)}">${moonIconHtml(row[0])}</div>`);
+    }
+  }
+  return { moonsHtml: moonIcons.join(""), phaseEventsHtml: markers.join("") };
+}
 
 function pointerRotation(progress) {
   return -90 + (clamp(progress, 0, 1) * 180);
@@ -143,17 +214,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       pointerRotation: pointerRotation(progress),
       pointerHidden: false,
       wedges: this.#wedgesHtml(snapshot.layout, snapshot.phaseIndex),
-      moons: snapshot.moons.map(moon => ({
-        ...moon,
-        icon: moonIconHtml(moon),
-        tooltip: game.i18n.format("PHASECLOCK.Clock.MoonTooltip", {
-          moon: moon.name,
-          phase: moon.phaseName,
-          percent: moon.illuminationPercent
-        })
-      })),
-      moonsHtml: this.#moonsHtml(snapshot.moons, snapshot.layout),
-      phaseEventsHtml: this.#phaseEventsHtml(snapshot.eventsToday, snapshot.layout),
+      ...classicMarkers(snapshot.layout, snapshot.moons, snapshot.eventsToday),
       hasMoons: snapshot.moons.length > 0
     };
   }
@@ -172,99 +233,11 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }).join("");
   }
 
-  #moonsHtml(moons, layout) {
-    if ( !moons.length || !layout?.entries?.length ) return "";
-    const last = layout.entries[layout.entries.length - 1];
-    const radius = (INNER_RADIUS + GEOMETRY.radius) / 2;
-    const arcLength = Math.max(1, (last.end - last.start) * Math.PI * radius);
-    const gap = 2;
-    const maxSize = Math.floor((arcLength * 0.82 - ((moons.length - 1) * gap)) / moons.length);
-    const size = clamp(maxSize, 8, 17);
-    const angleStep = ((size + gap) / radius) * (180 / Math.PI);
-    const halfWedge = (last.end - last.start) * 90;
-    const moonMargin = (angleStep / 2) + 2;
-    const centerAngle = 180 + (((last.start + last.end) / 2) * 180) + (halfWedge * 0.58);
-
-    return moons.map((moon, index) => {
-      const rawAngle = centerAngle + ((index - ((moons.length - 1) / 2)) * angleStep);
-      const angle = clamp(rawAngle,
-        180 + (last.start * 180) + moonMargin,
-        180 + (last.end * 180) - moonMargin);
-      const radians = angle * Math.PI / 180;
-      const x = GEOMETRY.cx + (radius * Math.cos(radians));
-      const y = GEOMETRY.cy + (radius * Math.sin(radians));
-      const left = (x / VIEWBOX.width) * 100;
-      const top = (y / VIEWBOX.height) * 100;
-      const tooltip = game.i18n.format("PHASECLOCK.Clock.MoonTooltip", {
-        moon: moon.name,
-        phase: moon.phaseName,
-        percent: moon.illuminationPercent
-      });
-      const ariaLabel = game.i18n.format("PHASECLOCK.Clock.MoonAria", {
-        moon: moon.name,
-        phase: moon.phaseName,
-        percent: moon.illuminationPercent
-      });
-      return `<div class="pc-moon" style="left:${left.toFixed(2)}%;top:${top.toFixed(2)}%;--pc-moon-size:${size}px"
-        data-tooltip="${escape(tooltip)}"
-        aria-label="${escape(ariaLabel)}">
-        ${moonIconHtml(moon)}
-      </div>`;
-    }).join("");
-  }
-
-  #phaseEventsHtml(events, layout) {
-    if ( !events?.length || !layout?.entries?.length ) return "";
-    const radius = GEOMETRY.radius - 7.25;
-    const lastIndex = layout.entries.length - 1;
-    const hasMoon = phaseClockEngine.calendar.moons.length > 0;
-    const markers = [];
-
-    for ( const entry of layout.entries ) {
-      const phaseEvents = events.filter(event => event.phases?.includes(entry.phase.id));
-      if ( !phaseEvents.length ) continue;
-      const centerAngle = 180 + (((entry.start + entry.end) / 2) * 180);
-      const wedgeWidth = (entry.end - entry.start) * 180;
-      const edgeMargin = (9 / radius) * (180 / Math.PI);
-      const moonInPhase = hasMoon && entry.index === lastIndex;
-      const moonMargin = moonInPhase ? (11 / radius) * (180 / Math.PI) : 0;
-      const rangeStart = (-wedgeWidth / 2) + edgeMargin;
-      const rangeEnd = moonInPhase
-        ? (wedgeWidth * 0.58) - moonMargin
-        : (wedgeWidth / 2) - edgeMargin;
-      const rangeWidth = Math.max(0, rangeEnd - rangeStart);
-      const desiredStep = Math.min(14, Math.max(((14 + 3) / radius) * (180 / Math.PI), wedgeWidth / 3.4));
-      const step = phaseEvents.length > 1
-        ? Math.min(desiredStep, rangeWidth / (phaseEvents.length - 1))
-        : 0;
-      const groupCenter = (rangeStart + rangeEnd) / 2;
-
-      phaseEvents.forEach((event, index) => {
-        const offset = groupCenter + ((index - ((phaseEvents.length - 1) / 2)) * step);
-
-        const radians = (centerAngle + offset) * Math.PI / 180;
-        const x = GEOMETRY.cx + (radius * Math.cos(radians));
-        const y = GEOMETRY.cy + (radius * Math.sin(radians));
-        const left = (x / VIEWBOX.width) * 100;
-        const top = (y / VIEWBOX.height) * 100;
-        const label = getEventLabel(event);
-        const description = event.description?.trim() ?? "";
-        const descriptionHtml = escape(description).replaceAll("\n", "<br>");
-        const tooltipHtml = description && description !== label
-          ? `<strong>${escape(label)}</strong><br>${descriptionHtml}`
-          : `<strong>${escape(label)}</strong>`;
-        const ariaLabel = description && description !== label ? `${label}: ${description}` : label;
-
-        markers.push(`<div class="pc-phase-event" style="left:${left.toFixed(2)}%;top:${top.toFixed(2)}%"
-          data-event-id="${escape(event.id)}"
-          data-tooltip-html="${tooltipHtml}"
-          aria-label="${escape(ariaLabel)}">
-          <i class="fa-solid fa-calendar-day"></i>
-        </div>`);
-      });
-    }
-
-    return markers.join("");
+  #setMarkers(layout, moons, events) {
+    const { moonsHtml, phaseEventsHtml } = classicMarkers(layout, moons, events);
+    this.#moonsElement.innerHTML = moonsHtml;
+    this.#moonsElement.classList.toggle("empty", !moons.length);
+    this.#phaseEventsElement.innerHTML = phaseEventsHtml;
   }
 
   _onRender(context, options) {
@@ -299,6 +272,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   _onClose(options) {
+    this.#refreshAfterAnimation = false;
     Hooks.off("phaseClockTrackedMoonChanged", this.#refreshMoons);
     this.#ticket?.destroy();
     this.#ticket = null;
@@ -376,6 +350,7 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( !drag.moved ) {
       if ( Math.hypot(dx, dy) <= 4 ) return;
       drag.moved = true;
+      game.tooltip?.deactivate();
       if ( !drag.scrub ) {
         this.element.classList.add("dragging");
         document.body.classList.add("pc-hud-dragging");
@@ -447,10 +422,13 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #setupHud() {
     this.element.addEventListener("pointerdown", this.#onDragStart);
     this.element.addEventListener("click", this.#guardClick, true);
-    this.#onWindowResize = () => this.#applyHudPosition(
-      Number.parseFloat(this.element.style.left) || 96,
-      Number.parseFloat(this.element.style.top) || 96
-    );
+    this.#onWindowResize = () => {
+      this.#applyHudPosition(
+        Number.parseFloat(this.element.style.left) || 96,
+        Number.parseFloat(this.element.style.top) || 96
+      );
+      this.#ticket?.placePanel();
+    };
     window.addEventListener("resize", this.#onWindowResize);
 
     let saved = null;
@@ -501,24 +479,13 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#setPointer(getPhaseCenterProgress(layout, snapshot.state.phase), false);
     this.#setDate(snapshot.state.day);
     this.#setPhase(snapshot.phase);
-    if ( this.#moonsElement ) this.#moonsElement.innerHTML = this.#moonsHtml(snapshot.moons, snapshot.layout);
-    if ( this.#phaseEventsElement ) {
-      this.#phaseEventsElement.innerHTML = this.#phaseEventsHtml(snapshot.eventsToday, snapshot.layout);
-    }
+    this.#setMarkers(layout, snapshot.moons, snapshot.eventsToday);
   }
 
   #renderDial(layout, activeIndex) {
     if ( !this.#wedgesElement ) return;
     this.#wedgesElement.innerHTML = this.#wedgesHtml(layout, activeIndex);
     this.#activePhaseIndex = activeIndex;
-  }
-
-  #renderPhaseEvents(day, layout) {
-    if ( !this.#phaseEventsElement ) return;
-    const calendar = phaseClockEngine.calendar;
-    const date = dateFromAbsolute(calendar, day);
-    const events = getEventsForDate(calendar, phaseClockEngine.events, date);
-    this.#phaseEventsElement.innerHTML = this.#phaseEventsHtml(events, layout);
   }
 
   #setActivePhase(index) {
@@ -541,13 +508,25 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const calendar = phaseClockEngine.calendar;
     const long = formatDateLong(calendar, absoluteDay);
     this.#dateElement.textContent = formatDateShort(calendar, absoluteDay);
-    this.#dateElement.dataset.tooltip = game.i18n.format("PHASECLOCK.Clock.OpenCalendarTooltip", { date: long });
+    this.#dateElement.dataset.tooltipText = game.i18n.format("PHASECLOCK.Clock.OpenCalendarTooltip", { date: long });
+    const season = getSeasonForMonth(calendar, dateFromAbsolute(calendar, absoluteDay).month);
+    for ( const sign of this.element.querySelectorAll(".pc-clock-season") ) {
+      sign.hidden = !season;
+      if ( !season ) continue;
+      const label = game.i18n.format("PHASECLOCK.Clock.SeasonTooltip", { name: season.name });
+      sign.dataset.tooltipText = label;
+      if ( !sign.hasAttribute("aria-hidden") ) sign.setAttribute("aria-label", label);
+      sign.style.color = safeColor(season.color);
+      sign.querySelector("i").className = safeIconClass(season.icon);
+    }
   }
 
   #setPhase(phase) {
     if ( !this.#phaseElement ) return;
     this.#phaseElement.textContent = phase.name;
     this.#phaseElement.style.setProperty("--pc-current-phase", safeColor(phase.color));
+    this.element.querySelector(".pc-clock-svg").setAttribute("aria-label",
+      game.i18n.format("PHASECLOCK.Clock.Aria", { phase: phase.name }));
   }
 
   /* ---------------------------------------------------------------------- */
@@ -556,23 +535,20 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #handleStateChanged({ previous, current }) {
     if ( !this.rendered ) return;
-    if ( !previous || !current ) return;
     this.#stopDrag();
 
+    if ( !previous || !current || window.matchMedia("(prefers-reduced-motion: reduce)").matches ) {
+      return this.#finishAnimation();
+    }
     const calendar = phaseClockEngine.calendar;
     const specialDays = phaseClockEngine.specialDays;
     const transition = buildTransition(calendar, specialDays, previous, current);
-    if ( transition.totalSpan <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches ) {
-      this.#cancelAnimation();
-      this.#applySnapshot(phaseClockEngine.getSnapshot());
-      return;
-    }
+    if ( transition.totalSpan <= 0 ) return this.#finishAnimation();
     this.#animate(transition);
   }
 
   #animate(transition) {
     this.#cancelAnimation();
-    this.#busy = false;
     this.#animating = true;
     this.#transition = transition;
     this.#segmentIndex = -1;
@@ -623,7 +599,9 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       else {
         this.#renderDial(segment.layout, -1);
         this.#setDate(segment.dayIndex);
-        this.#renderPhaseEvents(segment.dayIndex, segment.layout);
+        const calendar = phaseClockEngine.calendar;
+        const moons = calendar.moons.map(m => getMoonView(m, segment.dayIndex, progress));
+        this.#setMarkers(segment.layout, moons, getEventsForDate(calendar, phaseClockEngine.events, segment.layout.date));
       }
     }
 
@@ -643,11 +621,16 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   #finishAnimation() {
-    this.#animating = false;
-    this.#raf = null;
-    this.#transition = null;
-    this.element?.classList.remove("pc-animating");
+    this.#cancelAnimation();
     this.#applySnapshot(phaseClockEngine.getSnapshot());
+    this.#whenIdle();
+  }
+
+  // An unrelated time update can finish animating while a player's request
+  // still awaits GM approval. Keep the command lock until both are done.
+  #whenIdle() {
+    if ( !this.rendered || this.#animating || this.#busy ) return;
+    this.element?.classList.remove("pc-animating");
     if ( this.#refreshAfterAnimation ) {
       this.#refreshAfterAnimation = false;
       this.render();
@@ -660,7 +643,6 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#animating = false;
     this.#transition = null;
     this.#segmentIndex = -1;
-    this.element?.classList.remove("pc-animating");
   }
 
   /* ---------------------------------------------------------------------- */
@@ -675,18 +657,13 @@ export class PhaseClockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       await callback();
     }
     catch ( error ) {
+      if ( error instanceof TimeChangeDenied ) return ui.notifications.info(error.message);
       console.error("Phase Clock |", error);
       ui.notifications.error(error.message);
     }
     finally {
       this.#busy = false;
-      if ( !this.#animating ) {
-        this.element?.classList.remove("pc-animating");
-        if ( this.#refreshAfterAnimation ) {
-          this.#refreshAfterAnimation = false;
-          this.render();
-        }
-      }
+      this.#whenIdle();
     }
   }
 

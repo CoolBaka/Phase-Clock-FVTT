@@ -165,38 +165,38 @@ export async function processAlarms({
   const retryDelay = Math.max(0, Number(retryDelayMs) || 0);
   const fired = [];
   const failed = [];
-  let pending = [];
+  let pending = due;
 
   // Deliver every alarm once before retrying any failures, so one bad card
   // cannot delay the rest of the batch.
-  for ( const item of due ) {
-    if ( alarmAlreadyPosted(item) ) fired.push(item);
-    else pending.push({ item, error: null });
-  }
-
   for ( let attempt = 1; attempt <= maxAttempts && pending.length; attempt++ ) {
     const retry = [];
-    for ( const entry of pending ) {
+    for ( const item of pending ) {
+      // The chat update can arrive while a failed request awaits its retry.
+      if ( alarmAlreadyPosted(item) ) {
+        fired.push(item);
+        continue;
+      }
       try {
         await globalThis.ChatMessage.create({
-          content: chatContent(calendar, entry.item.event, entry.item.date, entry.item.phase.name),
+          content: chatContent(calendar, item.event, item.date, item.phase.name),
           speaker: { alias: globalThis.game?.i18n?.localize("PHASECLOCK.Common.AlarmSpeaker") ?? "Phase Clock" },
           flags: {
             "phase-clock": {
-              eventId: entry.item.event.id,
-              absoluteDay: entry.item.date.absoluteDay,
-              phaseId: entry.item.phase.id
+              eventId: item.event.id,
+              absoluteDay: item.date.absoluteDay,
+              phaseId: item.phase.id
             }
           }
         });
-        fired.push(entry.item);
+        fired.push(item);
       }
       catch ( error ) {
-        entry.error = error;
-        if ( attempt < maxAttempts ) retry.push(entry);
+        if ( attempt < maxAttempts ) retry.push(item);
+        else if ( alarmAlreadyPosted(item) ) fired.push(item);
         else {
-          failed.push({ ...entry.item, error });
-          console.error(`Phase Clock | Failed to deliver alarm for event "${entry.item.event.id}" on day ${entry.item.date.absoluteDay}`,
+          failed.push({ ...item, error });
+          console.error(`Phase Clock | Failed to deliver alarm for event "${item.event.id}" on day ${item.date.absoluteDay}`,
             error);
         }
       }

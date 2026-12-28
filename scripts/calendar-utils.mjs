@@ -232,9 +232,9 @@ export function normalizeSpecialDays(raw, calendar) {
     return {
       id,
       name: String(entry.name ?? "Special Day").trim() || "Special Day",
-      month: clamp(asInteger(entry.month, 0), 0, Math.max(0, calendar.months.length - 1)),
-      day: Math.max(0, Math.min(asInteger(entry.day, 0),
-        Math.max(0, getMonthMaxDays(calendar, asInteger(entry.month, 0)) - 1))),
+      // Shortening a calendar must not permanently move a stored holiday.
+      month: Math.max(0, asInteger(entry.month, 0)),
+      day: Math.max(0, asInteger(entry.day, 0)),
       year: entry.repeatYearly === false ? asInteger(entry.year, calendar.startYear) : null,
       repeatYearly: entry.repeatYearly !== false,
       phases
@@ -263,9 +263,9 @@ export function normalizeEvents(raw, calendar) {
     return {
       id,
       year: asInteger(event.year, calendar.startYear),
-      month: clamp(asInteger(event.month, 0), 0, Math.max(0, calendar.months.length - 1)),
-      day: Math.max(0, Math.min(asInteger(event.day, 0),
-        Math.max(0, getMonthMaxDays(calendar, asInteger(event.month, 0)) - 1))),
+      // Keep the original anchor even while that date is absent.
+      month: Math.max(0, asInteger(event.month, 0)),
+      day: Math.max(0, asInteger(event.day, 0)),
       name: String(event.name ?? "").trim(),
       description: String(event.description ?? "").trim(),
       phases: Array.isArray(event.phases) ? event.phases.map(String) : [],
@@ -433,7 +433,7 @@ export function getYearPhaseCount(calendar, specialDays, year=calendar.startYear
     // A special day on a leap-only date must not be clamped onto the last day
     // of the month in a non-leap year. getPhaseLayout() only matches days that
     // actually exist, so skip the occurrence here as well.
-    if ( special.day >= getMonthDays(calendar, special.month, year) ) continue;
+    if ( !calendar.months[special.month] || special.day >= getMonthDays(calendar, special.month, year) ) continue;
     const date = dateFromParts(calendar, year, special.month, special.day);
     if ( date.year !== year || seen.has(date.absoluteDay) ) continue;
     seen.add(date.absoluteDay);
@@ -458,14 +458,14 @@ export function getWeekdayForDate(calendar, date) {
 
 function yearIndexForDay(calendar, day) {
   const rule = calendar.leapYear;
-  if ( !rule?.every || !(rule.days > 0) ) return Math.floor(day / getBaseYearLength(calendar));
+  const base = getBaseYearLength(calendar);
+  if ( day < 0 || !rule?.every || !(rule.days > 0) ) return Math.floor(day / base);
 
-  // Start from the average year length, then correct the small remainder.
-  const average = getBaseYearLength(calendar) + (rule.days / rule.every);
-  let yearIndex = Math.floor(day / average);
-  while ( getDaysBeforeYear(calendar, calendar.startYear + yearIndex) > day ) yearIndex--;
-  while ( getDaysBeforeYear(calendar, calendar.startYear + yearIndex + 1) <= day ) yearIndex++;
-  return yearIndex;
+  // Every cycle begins with the long year. Subtract its extra days once
+  // before counting complete base years in the remainder of this cycle.
+  const cycle = base * rule.every + rule.days;
+  const completed = Math.floor(day / cycle) * rule.every;
+  return completed + Math.floor(Math.max(0, day % cycle - rule.days) / base);
 }
 
 export function dateFromAbsolute(calendar, absoluteDay) {
@@ -927,13 +927,23 @@ export function resolveMoonPhaseTarget(input) {
 /* -------------------------------------------------------------------------- */
 
 export function getEventStartAbsolute(calendar, event) {
-  return absoluteFromParts(calendar, event.year, event.month, event.day);
+  const { month, day } = event;
+  let year = event.year;
+  if ( !calendar.months[month] || day >= getMonthMaxDays(calendar, month) ) return null;
+  if ( day >= getMonthDays(calendar, month, year) ) {
+    // A changed leap cycle can invalidate the anchor of an annual series.
+    // Resume it on its next valid occurrence, never the day before.
+    if ( event.repeat?.type !== "yearly" ) return null;
+    const every = calendar.leapYear.every;
+    year = calendar.startYear + Math.max(0, Math.ceil((year - calendar.startYear) / every)) * every;
+  }
+  return getDaysBeforeYear(calendar, year) + getMonthStartDay(calendar, month, year) + day;
 }
 
 export function eventOccursOn(calendar, event, date) {
   const start = getEventStartAbsolute(calendar, event);
   const absoluteDay = date.absoluteDay;
-  if ( absoluteDay < start ) return false;
+  if ( start === null || absoluteDay < start ) return false;
 
   switch ( event.repeat?.type ?? "none" ) {
     case "none":
@@ -970,7 +980,8 @@ export function getEventAlarmEntry(calendar, specialDays, event, absoluteDay, la
 }
 
 export function getEventFireEntry(calendar, specialDays, event) {
-  return getEventAlarmEntry(calendar, specialDays, event, getEventStartAbsolute(calendar, event));
+  const start = getEventStartAbsolute(calendar, event);
+  return start === null ? null : getEventAlarmEntry(calendar, specialDays, event, start);
 }
 
 export function getEventPhaseNames(calendar, specialDays, event, absoluteDay) {

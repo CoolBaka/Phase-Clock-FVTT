@@ -20,8 +20,10 @@ import {
   formatDateShort,
   getDayProgress,
   getEventPhaseNames,
+  getEventStartAbsolute,
   getEventsForDate,
   getMoonView,
+  getMonthDays,
   getPhaseLayout,
   getSeasonForMonth,
   getSpecialDayForDate,
@@ -41,8 +43,19 @@ import { getThemePreset, resolveThemePreset } from "./theme-presets.mjs";
 const TIMEOUT_MS = 8000;
 const APPROVAL_TIMEOUT_MS = 120000;
 
+// Keep explicit GM decisions distinct from network and settings failures.
+export class TimeChangeDenied extends Error {
+  constructor() {
+    super(game.i18n.localize("PHASECLOCK.Permissions.Denied"));
+  }
+}
+
 function sameState(a, b) {
   return Boolean(a && b) && (a.day === b.day) && (a.phase === b.phase);
+}
+
+function eventStartDate({ year, month, day }) {
+  return { year, month: month + 1, day: day + 1, monthIndex: month, dayIndex: day };
 }
 
 /**
@@ -400,17 +413,11 @@ export class PhaseClockEngine {
     const calendar = this.calendar;
     const specialDays = this.specialDays;
     return clone(this.events).map(event => {
-      const date = dateFromAbsolute(calendar, absoluteFromParts(calendar, event.year, event.month, event.day));
+      const start = getEventStartAbsolute(calendar, event);
       return {
         ...event,
-        startDate: {
-          year: date.year,
-          month: date.month + 1,
-          day: date.day + 1,
-          monthIndex: date.month,
-          dayIndex: date.day
-        },
-        phaseNames: getEventPhaseNames(calendar, specialDays, event, date.absoluteDay)
+        startDate: eventStartDate(event),
+        phaseNames: start === null ? [] : getEventPhaseNames(calendar, specialDays, event, start)
       };
     });
   }
@@ -628,18 +635,24 @@ export class PhaseClockEngine {
   async #performAddEvent(input) {
     const calendar = this.calendar;
     const specialDays = this.specialDays;
+    const invalidDate = () => new RangeError(game.i18n.localize("PHASECLOCK.Notifications.InvalidEventDate"));
     let date;
     const hasAbsoluteDay = input.absoluteDay !== null && input.absoluteDay !== undefined && input.absoluteDay !== "";
     if ( hasAbsoluteDay ) {
-      date = dateFromAbsolute(calendar, asInteger(input.absoluteDay, this.state.day));
+      const absoluteDay = Number(input.absoluteDay);
+      if ( !Number.isSafeInteger(absoluteDay) ) throw invalidDate();
+      date = dateFromAbsolute(calendar, absoluteDay);
     }
     else {
-      date = dateFromParts(
-        calendar,
-        asInteger(input.year, dateFromAbsolute(calendar, this.state.day).year),
-        Math.max(0, asInteger(input.month, 1) - 1),
-        Math.max(0, asInteger(input.day, 1) - 1)
-      );
+      // Unlike a date picker, an API call must not silently schedule an
+      // event on a different day. Omitted components retain their defaults.
+      const year = Number(input.year ?? dateFromAbsolute(calendar, this.state.day).year);
+      const month = Number(input.month ?? 1) - 1;
+      const day = Number(input.day ?? 1) - 1;
+      if ( ![year, month, day].every(Number.isSafeInteger) || !calendar.months[month]
+        || day < 0 || day >= getMonthDays(calendar, month, year) ) throw invalidDate();
+      date = dateFromParts(calendar, year, month, day);
+      if ( !Number.isSafeInteger(date.absoluteDay) ) throw invalidDate();
     }
 
     const layout = getPhaseLayout(calendar, specialDays, date.absoluteDay);
@@ -687,19 +700,11 @@ export class PhaseClockEngine {
       fired: [],
       createdAt: Date.now()
     };
-    events.push(event);
-    await game.settings.set(MODULE_ID, SETTINGS.EVENTS, events);
+    // Resolve duplicate and noncanonical ids before returning the new record.
+    const saved = normalizeEvents([...events, event], calendar);
+    await game.settings.set(MODULE_ID, SETTINGS.EVENTS, saved);
     this.#invalidateEvents();
-    return clone({
-      ...event,
-      startDate: {
-        year: date.year,
-        month: date.month + 1,
-        day: date.day + 1,
-        monthIndex: date.month,
-        dayIndex: date.day
-      }
-    });
+    return clone({ ...saved.at(-1), startDate: eventStartDate(date) });
   }
 
   async #performSetMoonPhase(moonRef, phaseInput) {
@@ -799,6 +804,7 @@ export class PhaseClockEngine {
         clearTimeout(pending.timeout);
         this.#rpcPending.delete(message.requestId);
         if ( message.ok ) pending.resolve(message.result);
+        else if ( message.denied ) pending.reject(new TimeChangeDenied());
         else pending.reject(new Error(message.error
           || game.i18n.localize("PHASECLOCK.Notifications.RequestFailed")));
         return;
@@ -829,6 +835,11 @@ export class PhaseClockEngine {
         throw new Error(game.i18n.localize("PHASECLOCK.Notifications.UnsupportedAction"));
       }
       const requester = game.users.get(message.requesterId);
+      // An unresolved player must never fall back to canChangeTime()'s
+      // default user, which on the receiving client is the GM.
+      if ( !requester || requester.active === false ) {
+        throw new Error(game.i18n.localize("PHASECLOCK.Notifications.RequestFailed"));
+      }
       response = { type: "rpc-result", requestId: message.requestId, targetUserId: message.requesterId, ok: true, result: null };
       switch ( message.action ) {
         case "advance": {
@@ -886,6 +897,7 @@ export class PhaseClockEngine {
         requestId: message.requestId,
         targetUserId: message.requesterId,
         ok: false,
+        denied: error instanceof TimeChangeDenied,
         error: error.message
       };
     }
@@ -898,9 +910,7 @@ export class PhaseClockEngine {
       return this.#writeState(normalized, reason);
     }
     const approved = await this.#requestTimeApproval(requester, normalized);
-    if ( !approved ) {
-      throw new Error(game.i18n.localize("PHASECLOCK.Permissions.Denied"));
-    }
+    if ( !approved ) throw new TimeChangeDenied();
     return this.#writeState(normalized, "permission");
   }
 
@@ -915,6 +925,7 @@ export class PhaseClockEngine {
       phase: phaseName
     });
     return foundry.applications.api.DialogV2.confirm({
+      rejectClose: false,
       window: { title: game.i18n.localize("PHASECLOCK.Permissions.RequestTitle") },
       content: `<p>${game.i18n.format("PHASECLOCK.Permissions.RequestMessage", {
         player: foundry.utils.escapeHTML(playerName),

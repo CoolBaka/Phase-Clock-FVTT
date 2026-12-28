@@ -20,18 +20,10 @@
 
     <div class="pc-clock-center">
       <div class="pc-clock-date-row">
-        {{#if season}}
-          <span class="pc-clock-season" style="color: {{season.color}}"
-                data-tooltip="{{localize 'PHASECLOCK.Clock.SeasonTooltip' name=season.name}}"
-                aria-label="{{localize 'PHASECLOCK.Clock.SeasonTooltip' name=season.name}}"><i class="{{season.icon}}" aria-hidden="true"></i></span>
-        {{/if}}
+        <span class="pc-clock-season" hidden><i aria-hidden="true"></i></span>
         <button type="button" class="pc-clock-date" data-clock-date data-action="openCalendar"
-                data-tooltip="{{localize 'PHASECLOCK.Clock.OpenCalendarTooltip' date=dateLong}}">{{dateLabel}}</button>
-        {{#if season}}
-          <span class="pc-clock-season" style="color: {{season.color}}"
-                data-tooltip="{{localize 'PHASECLOCK.Clock.SeasonTooltip' name=season.name}}"
-                aria-hidden="true"><i class="{{season.icon}}"></i></span>
-        {{/if}}
+                data-tooltip-text="{{localize 'PHASECLOCK.Clock.OpenCalendarTooltip' date=dateLong}}">{{dateLabel}}</button>
+        <span class="pc-clock-season" aria-hidden="true" hidden><i></i></span>
       </div>
 
       <div class="pc-clock-phase-line">

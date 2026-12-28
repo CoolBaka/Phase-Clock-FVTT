@@ -71,6 +71,87 @@ test("the paper Desk Calendar is the client default in Module Settings and Theme
   assert.equal(panel.selectedAbsolute, values.state.day);
 });
 
+test("native color controls preserve imported alpha until edited or replaced by a preset", async () => {
+  const { preserveColorInputs, readColorInput, setColorInput } = await import("../scripts/theme.mjs");
+  const input = {
+    defaultValue: "#33445599",
+    swatch: "#334455",
+    get value() { return this.swatch; },
+    set value(color) { this.swatch = color.slice(0, 7); }
+  };
+  preserveColorInputs({ querySelectorAll: () => [input] });
+  assert.equal(readColorInput(input), "#33445599");
+  input.value = "#abcdef";
+  assert.equal(readColorInput(input), "#abcdef");
+  setColorInput(input, "#aabbcc77");
+  assert.equal(readColorInput(input), "#aabbcc77");
+  setColorInput(input, "#aabbcc");
+  assert.equal(readColorInput(input), "#aabbcc");
+});
+
+test("closing an unsaved Theme preview restores the saved palette even after a cached render", async t => {
+  const { applyTheme } = await import("../scripts/theme.mjs");
+  const colors = new Map();
+  const root = { style: { setProperty: (key, value) => colors.set(key, value) }, dataset: {} };
+  globalThis.document = { documentElement: root };
+  globalThis.window = { dispatchEvent() {} };
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.window;
+    PhaseClockThemeApp.instance = null;
+  });
+  values.theme = { ...values.theme, preset: "cream" };
+  phaseClockEngine.applyCurrentTheme();
+  const saved = colors.get("--pc-bg");
+  const editor = new PhaseClockThemeApp();
+  editor._onFirstRender();
+  editor.rendered = editor.minimized = true;
+  editor.maximize = t.mock.fn();
+  editor.bringToFront = t.mock.fn();
+  assert.equal(await PhaseClockThemeApp.open(), editor);
+  assert.equal(editor.maximize.mock.callCount(), 1);
+  applyTheme({ preset: "winter" });
+  assert.notEqual(colors.get("--pc-bg"), saved);
+  editor._onClose();
+  assert.equal(root.dataset.phaseClockTheme, "cream");
+  assert.equal(colors.get("--pc-bg"), saved);
+  assert.equal(PhaseClockThemeApp.instance, null);
+});
+
+test("Classic Setup keeps leap month and weekday references when duplicate names move", () => {
+  const app = new PhaseClockSettingsApp();
+  const actions = PhaseClockSettingsApp.DEFAULT_OPTIONS.actions;
+  for ( const kind of ["Month", "Weekday"] ) {
+    const select = { selectedIndex: 1 };
+    const rows = [];
+    const container = {
+      querySelectorAll: () => rows,
+      insertBefore(row, before) {
+        row.remove();
+        rows.splice(rows.indexOf(before), 0, row);
+      }
+    };
+    for ( const value of ["A", "A", "B"] ) {
+      rows.push({
+        parentElement: container,
+        querySelector: () => ({ value }),
+        get nextElementSibling() { return rows[rows.indexOf(this) + 1]; },
+        remove() { rows.splice(rows.indexOf(this), 1); }
+      });
+    }
+    app.element = { querySelector: () => select, querySelectorAll: () => rows };
+    const selected = rows[1];
+    actions["move" + kind].call(app, null, { closest: () => selected, dataset: { direction: "1" } });
+    assert.equal(select.selectedIndex, 2);
+    assert.equal(rows[select.selectedIndex], selected);
+    actions["remove" + kind].call(app, null, { closest: () => rows[0] });
+    assert.equal(rows[select.selectedIndex], selected);
+    actions["remove" + kind].call(app, null, { closest: () => selected });
+    assert.equal(select.selectedIndex, 0);
+    assert.match(select.innerHTML, />B<\/option>/);
+  }
+});
+
 test("the Compact clock is the client default in Module Settings and Theme", async () => {
   const layout = settings.clockLayout;
   assert.equal(layout.scope, "client");
@@ -290,6 +371,98 @@ test("calendar rule changes remap the clock date even if the absolute day stays 
   assert.equal(remapped.monthIndex, phaseClockEngine.getSnapshot().date.month);
   assert.equal(remapped.panel.selectedAbsolute, before.panel.selectedAbsolute);
   assert.ok(remapped.cells.some(cell => cell.current && cell.selected && !cell.outside));
+});
+
+async function openClassicEdit(t) {
+  values.calendarLayout = "classic";
+  values.specialDays = [];
+  game.user.isGM = true;
+  const warnings = [];
+  globalThis.ui = { notifications: { error: x => warnings.push(x), warn: x => warnings.push(x) } };
+  t.after(() => { game.user.isGM = false; delete globalThis.ui; });
+  const app = new CalendarApp();
+  const { selectDay, toggleDayPanel, editEvent, saveDay } = CalendarApp.DEFAULT_OPTIONS.actions;
+  app.render();
+  await app._prepareContext();
+  selectDay.call(app, null, { dataset:{ absoluteDay:String(values.state.day) } });
+  toggleDayPanel.call(app);
+  editEvent.call(app, null, { dataset:{ eventId:"watch" } });
+  const { panel } = await app._prepareContext();
+  const fields = {
+    "[data-event-name]":{ value:"Updated" },
+    "[data-event-description]":{ value:panel.eventDescription },
+    "[data-event-repeatable]":{ checked:panel.eventRepeatable },
+    "[data-event-repeat]":{ value:panel.eventRepeatType },
+    "[data-event-alarm]":{ checked:panel.eventAlarm }
+  };
+  const form = {
+    hasAttribute: () => false,
+    querySelector: key => fields[key] ?? null,
+    querySelectorAll: () => panel.eventPhaseOptions.filter(p => p.checked).map(p => ({ value:p.id }))
+  };
+  const root = { querySelector: key => key === "[data-event-form]" ? form : null, removeAttribute() {} };
+  app.element = { querySelector: () => root, classList:{ add() {}, remove() {} } };
+  return { save: () => saveDay.call(app), warnings, panel };
+}
+
+const watch = { id:"watch", name:"Watch", year:2000, month:0, day:0, phases:["day"], alarm:true,
+  repeat:{ type:"weekly", interval:1 }, createdAt:17, fired:[] };
+
+test("Classic Save Day cannot resurrect a deleted event or overwrite a newer edit", async t => {
+  values.events = [watch];
+  const { save, warnings } = await openClassicEdit(t);
+  values.events = [];
+  await save();
+  assert.deepEqual(values.events, []);
+  values.events = [{ ...watch, name:"Another GM" }];
+  await save();
+  assert.equal(values.events[0].name, "Another GM");
+  assert.deepEqual(warnings, ["PHASECLOCK.DeskEditor.Conflict", "PHASECLOCK.DeskEditor.Conflict"]);
+});
+
+test("Classic Save Day preserves simultaneous additions, alarm history and series-only phases", async t => {
+  const current = (values.state.day + values.calendar.weekdayOffset) % values.calendar.weekdays.length;
+  values.calendar.weekdayPhases[current] = [values.calendar.phases[0]];
+  values.events = [{ ...watch, phases:["day", "morning"] }];
+  const { save } = await openClassicEdit(t);
+  values.events = [{ ...values.events[0], fired:["once"] }];
+  const add = phaseClockEngine.saveEvents(events => [...events, { ...watch, id:"new" }]);
+  await Promise.all([add, save()]);
+  assert.deepEqual(values.events.map(e => e.id), ["watch", "new"]);
+  assert.equal(values.events[0].name, "Updated");
+  assert.deepEqual(values.events[0].fired, ["once"]);
+  assert.deepEqual(values.events[0].phases, ["day", "morning"]);
+});
+
+test("desk weekend ink follows Saturday and Sunday in Sunday-first and Monday-first calendars", async () => {
+  for ( const shift of [0,1] ) {
+    const weekdays = values.calendar.weekdays.slice();
+    weekdays.push(...weekdays.splice(0, shift));
+    values.calendar = { ...values.calendar, weekdays };
+    const app = new CalendarApp();
+    app.render();
+    const { headers, cells } = await app._prepareContext();
+    assert.deepEqual(headers.filter(h => h.weekend).map(h => h.name).sort(), ["Saturday", "Sunday"]);
+    assert.ok(cells.every(cell => cell.weekend === headers[cell.weekdayIndex].weekend));
+  }
+});
+
+test("Classic tiles retain every event and moon in their overflow summaries", async t => {
+  values.calendarLayout = "classic";
+  t.mock.method(game.i18n, "format", (key, args) => args.moon ?? key);
+  const [moon] = values.calendar.moons;
+  values.calendar.moons = Array.from({ length: 13 }, (_, i) => ({
+    ...moon, id: "m" + i, name: "Moon " + i
+  }));
+  values.events = Array.from({ length: 9 }, (_, i) => ({
+    ...watch, id: "e" + i, name: "Event " + i
+  }));
+  const calendar = new CalendarApp();
+  calendar.render();
+  const { cells } = await calendar._prepareContext();
+  const today = cells.find(cell => cell.current);
+  assert.deepEqual(today.moonSummary.split("<br>"), values.calendar.moons.map(m => m.name));
+  assert.deepEqual(today.eventSummary.split("<br>"), values.events.map(e => e.name));
 });
 
 test("desk tiles compact busy dates without losing moons or day events", async () => {

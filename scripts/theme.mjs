@@ -1,5 +1,26 @@
 import { resolveThemePreset } from "./theme-presets.mjs";
 
+// Native color controls can drop alpha or round an imported CSS color to RGB.
+// Retain the source until the user actually chooses a different swatch.
+const originalColors = new WeakMap();
+
+export function setColorInput(input, color) {
+  input.value = color;
+  if ( input.value === color ) originalColors.delete(input);
+  else originalColors.set(input, { color, swatch: input.value });
+}
+
+export function preserveColorInputs(form) {
+  for ( const input of form.querySelectorAll('input[type="color"]') ) {
+    if ( input.defaultValue && input.defaultValue !== input.value ) setColorInput(input, input.defaultValue);
+  }
+}
+
+export function readColorInput(input) {
+  const original = originalColors.get(input);
+  return original && input.value === original.swatch ? original.color : input?.value;
+}
+
 function hexToRgba(color, alpha) {
   if ( typeof color !== "string" ) return `rgba(20, 20, 20, ${alpha})`;
   const value = color.trim();

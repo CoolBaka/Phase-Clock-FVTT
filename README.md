@@ -107,9 +107,10 @@ your saved theme and leaves the clock unchanged.
 
 ### Classic
 
-The original 58 × 50 px tiles show a star for special days, a calendar icon for
-each event and a stack of moon phases beside the day number. Hover icons for
-details. Select a day and click **Note** on the right rail to expand its day
+The 58 × 50 px tiles show a star for special days, calendar icons for events
+and moon phases beside the day number. When more than three events or moons
+share a tile, hover the count to see the full list.
+Select a day and click **Note** on the right rail to expand its day
 panel. **Move** uses the same time permissions as Desk Calendar.
 
 ### Day details and editing
@@ -144,9 +145,10 @@ a theme leaves both layout choices intact.
 
 ### Classic and shared controls
 
-Classic displays phases as wedges, with moon icons in the last wedge and an icon
-for each event in its assigned phases. Hover a moon to read its name, phase and
-illumination. Hover an event to read its name and description.
+Classic displays phases as wedges, with moons in the last wedge and events in
+their assigned phases. A narrow wedge groups events under a count and shares
+the last moon icon among any remaining moons. Hover for all event names and
+descriptions or each moon’s name, phase and illumination.
 
 In both layouts the arrows step one phase backward or forward. Selecting a phase
 that has already passed advances to that phase tomorrow. The clock matches by
@@ -405,6 +407,11 @@ convenience input forms:
 - `repeatable: true`, `repeatType: "weekly"`, `repeatEvery: 2`.
 
 The method returns the created event, including a friendly `startDate` object.
+`addEvent` rejects dates that do not exist in the current calendar. Use integer
+years and one-based month and day numbers. If you shorten a month or turn off
+leap years, existing events keep their original dates. An event whose start
+date no longer exists stays on file until that date is valid again.
+
 `name` is optional; when omitted, the description is used as the event's title. When a
 name is provided, the description may be omitted too.
 

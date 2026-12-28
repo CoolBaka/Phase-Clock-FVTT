@@ -122,7 +122,7 @@ function timeView({ live, target, dirty }) {
   const total = phases.reduce((sum,p) => sum + p.length, 0);
   const buttons = phases.map((p,i) => `<button type="button" data-bench-command="phase" data-index="${i}"
     aria-label="${esc(p.name)}" aria-pressed="${i === phase}" data-tooltip="${esc(p.name)}"
-    style="background-color:${color(p.color)};flex:${p.length}">
+    style="background-color:${color(p.color)};flex:${p.length * 10}">
     ${p.length / total >= 0.1 ? phaseSymbolHtml(p,i) : ""}</button>`).join("");
   return `<div class="cb-sheet">
     <div class="cb-world">
@@ -173,7 +173,7 @@ function toolbar({ section, rows, draft, weekday }) {
 
 function strip(phases) {
   return `<div class="cb-mini-strip" aria-hidden="true">${phases.map(p =>
-    `<span style="background-color:${color(p.color)};flex:${p.length}"></span>`).join("")}</div>`;
+    `<span style="background-color:${color(p.color)};flex:${p.length * 10}"></span>`).join("")}</div>`;
 }
 const moonLabel = moon => text("Desk.Moon" + moon.phaseIndex);
 function moonReading(moon) {

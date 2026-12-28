@@ -38,6 +38,7 @@
   pointer-events: auto;
 
   & *, & *::before, & *::after { box-sizing: border-box; }
+  & [hidden] { display: none; }
   & button {
     display: inline-flex; align-items: center; justify-content: center;
     gap: 5px; flex: none; color: var(--green);

@@ -106,13 +106,20 @@ export function prepareDeskView(context, snapshot, { month, selected, tracked, p
   const focus = calendar.moons.find(m => m.id === tracked)?.id ?? calendar.moons[0]?.id;
   const compact = calendar.moons.length > 3;
   const rows = cells.length / context.weekLength;
+  // The built-in calendar starts on Sunday. Custom seven-day weeks with
+  // unrecognized names keep their previous last-two-columns convention.
+  const names = calendar.weekdays.map(name => name.trim().toLowerCase());
+  const saturday = names.findIndex(name => ["saturday", "суббота"].includes(name));
+  const sunday = names.findIndex(name => ["sunday", "воскресенье"].includes(name));
+  const weekend = i => context.weekLength === 7 &&
+    (saturday >= 0 && sunday >= 0 ? i === saturday || i === sunday : i >= 5);
 
   for ( const cell of cells ) {
     const limit = cell.specialName || cell.weeklySchedule ? 1 : 2;
     cell.moons = moonsForDay(calendar, cell.absoluteDay, focus, compact);
     cell.extra = Math.max(0, cell.events.length - limit);
     cell.preview = cell.events.slice(0, limit);
-    cell.weekend = context.weekLength === 7 && cell.weekdayIndex >= 5;
+    cell.weekend = weekend(cell.weekdayIndex);
   }
 
   const moons = moonsForDay(calendar, selected?.absoluteDay ?? state.day, focus);
@@ -140,7 +147,7 @@ export function prepareDeskView(context, snapshot, { month, selected, tracked, p
     currentPhase: phase.name,
     today: `${date.weekdayName.slice(0, 3)} ${shortDate(date)} · ${phase.name}`,
     headers: calendar.weekdays.map((name, i) => ({
-      name, short: name.slice(0, 3), weekend: context.weekLength === 7 && i >= 5
+      name, short: name.slice(0, 3), weekend: weekend(i)
     })),
     rowHeight: rows > 5 ? 66 : 74,
     choices: seasonOptions(calendar, month),

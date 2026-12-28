@@ -78,7 +78,7 @@ test("concurrent event saves and additions are serialized", async () => {
   ]);
   const added = phaseClockEngine.addEvent({
     year: 2000,
-    month: 0,
+    month: 1,
     day: 1,
     name: "Added at the same time",
     description: "Must not be lost",
@@ -94,7 +94,7 @@ test("concurrent event saves and additions are serialized", async () => {
 
 test("queued updates preserve unrelated additions and never restore a deleted event", async () => {
   store.set("events", [eventData()]);
-  const add = phaseClockEngine.addEvent(eventData({ id: "another", name: "Added" }));
+  const add = phaseClockEngine.addEvent({ id: "another", name: "Added", month: 1, day: 1 });
   const edit = phaseClockEngine.saveEvents(events => events.map(event =>
     event.id === "edited" ? { ...event, name: "Changed", fired: [] } : event));
   await Promise.all([add, edit]);
@@ -112,6 +112,49 @@ test("queued updates preserve unrelated additions and never restore a deleted ev
   await assert.rejects(staleEdit, /Deleted/);
   await assert.rejects(phaseClockEngine.saveEvents(() => undefined), TypeError);
   assert.deepEqual(store.get("events").map(event => event.name), ["Added"]);
+});
+
+test("the event API preserves an unavailable date through unrelated writes", async () => {
+  store.set("events", [eventData({ year: 2000, month: 1, day: 28 })]);
+  store.set("calendar", { ...DEFAULT_CALENDAR, leapYear: { every: 0, month: 1, days: 0 } });
+  try {
+    await phaseClockEngine.addEvent({ name: "Ordinary date", year: 2000, month: 1, day: 3 });
+    const saved = phaseClockEngine.getEvents()[0];
+    assert.deepEqual(saved.startDate, { year: 2000, month: 2, day: 29, monthIndex: 1, dayIndex: 28 });
+    assert.deepEqual(saved.phaseNames, []);
+    assert.equal(store.get("events")[0].day, 28);
+  }
+  finally {
+    store.set("calendar", DEFAULT_CALENDAR);
+  }
+  assert.deepEqual(phaseClockEngine.getEvents()[0].phaseNames, ["Day"]);
+});
+
+test("addEvent rejects nonexistent dates, retaining defaults for omitted date components", async () => {
+  store.set("events", []);
+  for ( const date of [
+    { year: 2001, month: 2, day: 29 }, { month: 13 }, { month: 0 }, { day: 0 },
+    { day: 1.5 }, { day: "bad" }, { year: Infinity }, { year: Number.MAX_SAFE_INTEGER }, { absoluteDay: "invalid" }
+  ] ) {
+    await assert.rejects(phaseClockEngine.addEvent({ name: "Invalid", ...date }), /InvalidEventDate/);
+  }
+  assert.deepEqual(store.get("events"), []);
+  const partial = await phaseClockEngine.addEvent({ name: "First day", month: "2" });
+  assert.deepEqual(partial.startDate, { year: 2000, month: 2, day: 1, monthIndex: 1, dayIndex: 0 });
+  const leap = await phaseClockEngine.addEvent({ name: "Leap day", month: 2, day: 29 });
+  assert.equal(leap.startDate.day, 29);
+  const epoch = await phaseClockEngine.addEvent({ name: "Epoch", absoluteDay: 0 });
+  assert.equal(epoch.startDate.year, 0);
+});
+
+test("addEvent returns the stable id stored for a duplicate or noncanonical event id", async () => {
+  store.set("events", []);
+  const first = await phaseClockEngine.addEvent({ id: "Same Name", name: "One" });
+  const second = await phaseClockEngine.addEvent({ id: "Same Name", name: "Two" });
+  assert.notEqual(first.id, second.id);
+  const ids = phaseClockEngine.getEvents().map(event => event.id);
+  assert.deepEqual(ids, [first.id, second.id]);
+  assert.deepEqual(store.get("events").map(event => event.id), ids);
 });
 
 test("zero advances are no-ops and negative advances rewind", async () => {

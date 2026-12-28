@@ -7,7 +7,7 @@ import {
   defaultTheme
 } from "./constants.mjs";
 import { normalizeTheme } from "./calendar-utils.mjs";
-import { applyTheme } from "./theme.mjs";
+import { applyTheme, preserveColorInputs, readColorInput, setColorInput } from "./theme.mjs";
 import { phaseClockEngine } from "./engine.mjs";
 import {
   getThemePreset,
@@ -110,6 +110,7 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
 
   static async open() {
     if ( this.instance?.rendered ) {
+      if ( this.instance.minimized ) await this.instance.maximize();
       this.instance.bringToFront();
       return this.instance;
     }
@@ -141,9 +142,15 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
     };
   }
 
+  _onFirstRender() {
+    // Foundry's module settings menu creates its own instance.
+    this.constructor.instance = this;
+  }
+
   _onRender(context, options) {
     const form = this.element.querySelector("[data-theme-form]");
     if ( !form ) return;
+    preserveColorInputs(form);
     form.addEventListener("submit", event => {
       event.preventDefault();
       this.#save(form);
@@ -190,7 +197,8 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
 
   _onClose(options) {
     if ( this.constructor.instance === this ) this.constructor.instance = null;
-    phaseClockEngine.applyCurrentTheme();
+    // The preview writes CSS directly, bypassing the engine's saved-theme cache.
+    applyTheme(phaseClockEngine.storedTheme, phaseClockEngine.getCurrentSeason());
   }
 
   #markCustom(form) {
@@ -199,7 +207,7 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
   }
 
   #collectTheme(form, overrides={}) {
-    const color = name => form.querySelector(`[data-theme-color="${name}"]`)?.value;
+    const color = name => readColorInput(form.querySelector(`[data-theme-color="${name}"]`));
     const number = name => Number(form.querySelector(`[data-theme-number="${name}"]`)?.value);
     const text = name => form.querySelector(`[data-theme-text="${name}"]`)?.value;
     return normalizeTheme({
@@ -258,7 +266,7 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
       calendarFont: text("calendarFont"),
       calendarHeadingFont: text("calendarHeadingFont"),
       weekdayFont: text("weekdayFont"),
-      phaseColors: Array.from(form.querySelectorAll("[data-theme-phase-color]")).map(input => input.value)
+      phaseColors: Array.from(form.querySelectorAll("[data-theme-phase-color]"), readColorInput)
     });
   }
 
@@ -272,10 +280,11 @@ export class PhaseClockThemeApp extends HandlebarsApplicationMixin(ApplicationV2
       if ( ["preset", "resolvedPreset", "phaseColors"].includes(name) ) continue;
       const input = form.querySelector(
         `[data-theme-color="${name}"], [data-theme-number="${name}"], [data-theme-text="${name}"]`);
-      if ( input ) input.value = value;
+      if ( input?.type === "color" ) setColorInput(input, value);
+      else if ( input ) input.value = value;
     }
     form.querySelectorAll("[data-theme-phase-color]").forEach((input, index) => {
-      input.value = theme.phaseColors[index % theme.phaseColors.length];
+      setColorInput(input, theme.phaseColors[index % theme.phaseColors.length]);
     });
     const preset = form.querySelector("[data-theme-preset]");
     if ( preset ) preset.value = theme.preset;

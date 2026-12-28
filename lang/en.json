@@ -336,7 +336,7 @@
       "AppliedForAll": "The theme was applied for all clients.",
       "GMOnly": "Only a GM can apply a theme for all clients.",
       "Presets": {
-        "Default": "Default (Current)",
+        "Default": "Default",
         "Cream": "Cream",
         "Summer": "Summer",
         "Winter": "Winter",
@@ -346,7 +346,7 @@
         "SeasonsAuto": "Seasons-Auto"
       },
       "Interface": "Interface",
-      "InterfaceDesc": "These colors apply to every Phase Clock window on this client.",
+      "InterfaceDesc": "These colors apply to themed windows. Desk Calendar · Paper and Clockmaker’s Bench keep their own palettes.",
       "WindowBackground": "Window background",
       "Panels": "Panels",
       "Text": "Text",
@@ -558,6 +558,7 @@
       "MoonSetterFailed": "Phase Clock could not change the moon phase."
     },
     "Notifications": {
+      "InvalidEventDate": "This event date does not exist in the current calendar.",
       "NoActiveGM": "Phase Clock | No active GM is available to process this request.",
       "GMTimeout": "Phase Clock | The GM did not answer in time.",
       "RequestFailed": "Phase Clock request failed.",

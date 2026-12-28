@@ -16,6 +16,7 @@ import {
   getSpecialDayForAbsolute,
   buildTransition,
   eventOccursOn,
+  getEventStartAbsolute,
   getMoonView,
   moonLitPath,
   resolveMoonPhaseTarget,
@@ -57,6 +58,21 @@ test("default seasons are assigned to months and the current date", () => {
   assert.equal(getSeasonForMonth(calendar, 3).name, "Spring");
   assert.equal(getSeasonForMonth(calendar, 8).name, "Autumn");
   assert.equal(getSeasonForAbsolute(calendar, DEFAULT_STATE.day).name, "Winter");
+});
+
+test("the first long year and earlier fixed years round trip even for large leap cycles", () => {
+  const custom = normalizeCalendar({
+    startYear: 2000, months: [{ name: "First", days: 2 }, { name: "Last", days: 3 }],
+    leapYear: { every: 7, month: 0, days: 12 }
+  });
+  for ( const year of [-9000, 1999, 2000, 2001, 2006, 2007, 2014, 45000] ) {
+    const first = getDaysBeforeYear(custom, year);
+    const last = first + getYearLength(custom, year) - 1;
+    assert.equal(dateFromAbsolute(custom, first - 1).year, year - 1);
+    assert.equal(dateFromAbsolute(custom, first).year, year);
+    assert.equal(dateFromAbsolute(custom, last).year, year);
+    assert.equal(dateFromAbsolute(custom, last + 1).year, year + 1);
+  }
 });
 
 test("leap years add their extra days to the configured month", () => {
@@ -580,6 +596,39 @@ test("multi-year jumps animate only to the next year boundary", () => {
   assert.equal(backward.final.day, 0);
   assert.ok(backward.next.day > backward.final.day);
   assert.ok(backward.duration <= 6000);
+});
+
+test("shorter calendars preserve absent dates without moving schedules or events", () => {
+  const shortened = normalizeCalendar({
+    ...DEFAULT_CALENDAR, months: DEFAULT_CALENDAR.months.slice(0, 11),
+    leapYear: { every: 0, month: 1, days: 0 }
+  });
+  const records = [
+    { year: 2000, month: 1, day: 28, phases: [{ id: "festival" }] },
+    { year: 2000, month: 11, day: 4, phases: [{ id: "holiday" }] }
+  ];
+  const holidays = normalizeSpecialDays(records, shortened);
+  const events = normalizeEvents(records, shortened);
+  const fallbackDays = [dateFromParts(shortened, 2000, 1, 27), dateFromParts(shortened, 2000, 10, 4)];
+  for ( const [i, record] of records.entries() ) {
+    const restored = dateFromParts(calendar, record.year, record.month, record.day);
+    assert.equal(getSpecialDayForAbsolute(shortened, holidays, fallbackDays[i].absoluteDay), null);
+    assert.equal(getEventStartAbsolute(shortened, events[i]), null);
+    for ( const type of ["none", "days", "weekly", "monthly", "yearly"] ) {
+      assert.equal(eventOccursOn(shortened, { ...events[i], repeat: { type } }, fallbackDays[i]), false);
+    }
+    assert.equal(eventOccursOn(calendar, events[i], restored), true);
+    assert.equal(getSpecialDayForAbsolute(calendar, holidays, restored.absoluteDay), holidays[i]);
+  }
+  assert.equal(getYearPhaseCount(shortened, holidays, 2000), getYearPhaseCount(shortened, [], 2000));
+});
+
+test("an invalid one-off leap date never moves to the preceding day", () => {
+  const [leapDay] = normalizeEvents([{ year: 2001, month: 1, day: 28 }], calendar);
+  assert.equal(eventOccursOn(calendar, leapDay, dateFromParts(calendar, 2001, 1, 27)), false);
+  const annual = { ...leapDay, repeat: { type: "yearly" } };
+  assert.equal(eventOccursOn(calendar, annual, dateFromParts(calendar, 2000, 1, 28)), false);
+  assert.equal(eventOccursOn(calendar, annual, dateFromParts(calendar, 2004, 1, 28)), true);
 });
 
 test("event recurrence handles fixed, weekly, monthly, and yearly events", () => {

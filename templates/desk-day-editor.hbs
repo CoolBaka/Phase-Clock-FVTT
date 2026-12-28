@@ -77,6 +77,12 @@
                   <i data-dot></i><span>{{#if name}}{{name}}{{else}}{{fallback}}{{/if}}</span>
                 </label>
               {{/each}}
+              {{#each otherPhases}}
+                <label>
+                  <input type="checkbox" data-selected value="{{id}}" {{checked selected}}>
+                  <i class="fa-solid fa-repeat"></i><span>{{name}}</span>
+                </label>
+              {{/each}}
             </div>
           </div>
           <div class="ed-repeat">

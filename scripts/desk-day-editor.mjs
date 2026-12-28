@@ -5,6 +5,7 @@ import {
 import { MODULE_ID, PHASE_PALETTE, SETTINGS } from "./constants.mjs";
 import { phaseClockEngine as engine } from "./engine.mjs";
 import { bindPhaseSymbols } from "./phase-symbol-picker.mjs";
+import { preserveColorInputs, readColorInput } from "./theme.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const localize = key => game.i18n.localize("PHASECLOCK." + key);
@@ -13,10 +14,47 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const conflict = () => new Error(localize("DeskEditor.Conflict"));
 
 /** Check only user-editable data. Firing an alarm must not invalidate an open draft. */
-function checkEvent(events, original) {
-  if ( !original ) return;
+export function isCurrentEvent(events, original) {
+  if ( !original ) return true;
   const current = events.find(e => e.id === original.id);
-  if ( !current || !same({ ...current, fired: original.fired }, original) ) throw conflict();
+  return Boolean(current && same({ ...current, fired: original.fired }, original));
+}
+
+// A recurring event can use phases absent on this particular weekday or holiday.
+// Keep those assignments visible and editable without adding them to today's dial.
+export function otherEventPhases(calendar, event, phases, selected) {
+  if ( !event || event.repeat.type === "none" ) return [];
+  const known = [...calendar.phases, ...calendar.weekdayPhases.flat().filter(Boolean)];
+  return event.phases.filter(id => !phases.some(p => p.id === id)).map(id => ({
+    id, selected: selected.includes(id),
+    name: (known.find(p => p.id === id)?.name ?? id) + " · " + localize("Desk.NoMatch")
+  }));
+}
+
+/** A schedule edit must not orphan an existing event on this day. */
+export function checkScheduleEvents(calendar, date, oldPhases, phases, editingId) {
+  const missing = getEventsForDate(calendar, engine.events, date).find(e =>
+    e.id !== editingId && oldPhases.some(p => e.phases.includes(p.id))
+    && !phases.some(p => e.phases.includes(p.id)));
+  if ( missing ) throw new Error(game.i18n.format("PHASECLOCK.DeskEditor.KeepPhase", {
+    name: getEventLabel(missing)
+  }));
+}
+
+/** Both editors must update the latest queued event list, including alarm history. */
+export function saveDayEvent(original, changes, { year, month, day }) {
+  return engine.saveEvents(events => {
+    if ( !isCurrentEvent(events, original) ) throw conflict();
+    if ( !original ) return [...events, {
+      ...changes, id: makeId("event"), year, month, day, fired: [], createdAt: Date.now()
+    }];
+    // Editing an occurrence keeps the series start. Its schedule may also
+    // present the same phase IDs in a different order than the original.
+    const unchanged = original.phases.length === changes.phases.length
+      && original.phases.every(id => changes.phases.includes(id));
+    const phases = unchanged ? original.phases : changes.phases;
+    return events.map(e => e.id === original.id ? { ...e, ...changes, phases } : e);
+  });
 }
 
 /** One standalone, private draft per window, independent of any calendar redraw. */
@@ -96,6 +134,7 @@ export class DeskDayEditor extends HandlebarsApplicationMixin(ApplicationV2) {
         ["yearly", "Calendar.RepeatYearly"]
       ].map(([value, key]) => ({ value, label: localize(key), selected: value === d.repeat })),
       single: this.#phases.length === 1,
+      otherPhases: otherEventPhases(d.calendar, d.event, this.#phases, d.selected),
       phases: this.#phases.map((p, index) => ({
         ...p, fallback: phaseLabel(index), selected: d.selected.includes(p.id), number: index + 1
       }))
@@ -107,17 +146,17 @@ export class DeskDayEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     this.element.classList.toggle("pc-themed", game.settings.get(MODULE_ID, SETTINGS.CALENDAR_LAYOUT) === "desk-themed");
     const panel = this.element.querySelector("[data-editor]");
     bindPhaseSymbols(panel);
+    preserveColorInputs(panel);
     panel.addEventListener("change", event => this.#onChange(event.target));
     panel.addEventListener("input", event => {
       panel.querySelector("[role=alert]").textContent = "";
-      if ( event.target.matches("[data-color]") ) event.target.dataset.edited = "true";
       if ( event.target.matches("[data-name], [data-color]") ) {
         const row = event.target.closest("[data-row]");
         const choice = panel.querySelectorAll("[data-choice]")[row.dataset.row];
         if ( !choice ) return;
         const name = row.querySelector("[data-name]");
         choice.querySelector("span").textContent = name.value.trim() || name.placeholder;
-        choice.querySelector("i").style.backgroundColor = row.querySelector("[data-color]").value;
+        choice.querySelector("i").style.backgroundColor = readColorInput(row.querySelector("[data-color]"));
       }
     });
     panel.querySelectorAll("[data-dot]").forEach((el, i) => {
@@ -137,8 +176,7 @@ export class DeskDayEditor extends HandlebarsApplicationMixin(ApplicationV2) {
         return {
           id: d.phases[i].id, name: row.querySelector("[data-name]").value,
           length: row.querySelector("[data-length]").value,
-          // A native picker only accepts 6-digit hex. Keep imported RGB/HSL until explicitly changed.
-          color: color.dataset.edited ? color.value : d.phases[i].color,
+          color: readColorInput(color),
           symbol: row.querySelector("[data-phase-symbol]").value
         };
       });
@@ -201,7 +239,8 @@ export class DeskDayEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const name = d.eventName.trim();
     const description = d.description.trim() || name;
     if ( !description ) throw new Error(localize("Calendar.EnterEventName"));
-    const selected = phases.map(p => p.id).filter(id => d.selected.includes(id));
+    const options = [...phases, ...otherEventPhases(d.calendar, d.event, phases, d.selected)];
+    const selected = options.map(p => p.id).filter(id => d.selected.includes(id));
     if ( !selected.length ) throw new Error(localize("Calendar.SelectEventPhase"));
     return {
       name, description, phases: selected, alarm: d.alarm,
@@ -223,16 +262,11 @@ export class DeskDayEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       month, day, year: d.yearly ? null : year, repeatYearly: d.yearly, phases
     } : null;
     const changes = this.#eventChanges(phases);
-    if ( changes ) checkEvent(engine.events, d.event);
+    if ( changes && !isCurrentEvent(engine.events, d.event) ) throw conflict();
 
     const changeSchedule = !same(d.special, special);
     if ( changeSchedule ) {
-      const missing = getEventsForDate(d.calendar, engine.events, d.date).find(e =>
-        !(changes && e.id === d.event?.id) && current.phases.some(p => e.phases.includes(p.id))
-        && !phases.some(p => e.phases.includes(p.id)));
-      if ( missing ) throw new Error(game.i18n.format("PHASECLOCK.DeskEditor.KeepPhase", {
-        name: getEventLabel(missing)
-      }));
+      checkScheduleEvents(d.calendar, d.date, current.phases, phases, changes ? d.event?.id : null);
       const days = engine.specialDays.slice();
       const index = days.findIndex(entry => entry.id === d.special?.id);
       if ( index < 0 ) days.push(special);
@@ -244,13 +278,7 @@ export class DeskDayEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
     if ( !changes ) return;
     try {
-      await engine.saveEvents(events => {
-        checkEvent(events, d.event);
-        // Editing an occurrence always keeps the original series start and alarm history.
-        if ( d.event ) return events.map(e => e.id === d.event.id ? { ...e, ...changes } : e);
-        return [...events, { ...changes, id: makeId("event"), year, month, day,
-          fired: [], createdAt: Date.now() }];
-      });
+      await saveDayEvent(d.event, changes, d.date);
     }
     catch ( error ) {
       if ( changeSchedule ) ui.notifications.warn(localize("DeskEditor.PartialSave"));

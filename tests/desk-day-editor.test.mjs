@@ -61,9 +61,9 @@ async function submit(editor, values={}) {
       ? phases.map(p => ({ querySelector: key => ({
         "[data-name]": { value: p.name }, "[data-length]": { value: p.length },
         "[data-phase-symbol]": { value: p.symbol },
-        "[data-color]": { value: p.color, dataset: { edited: true } }
+        "[data-color]": { value: p.color }
       })[key] }))
-      : phases.filter(p => values.selected ? values.selected.includes(p.id) : p.selected)
+      : [...phases, ...(d.otherPhases ?? [])].filter(p => values.selected ? values.selected.includes(p.id) : p.selected)
         .map(p => ({ value: p.id }))
   };
   await DeskDayEditor.DEFAULT_OPTIONS.form.handler.call(editor, {}, editor.element);
@@ -98,6 +98,25 @@ test("cancel, permission loss and concurrent deletion never write a stale draft"
   assert.match(await submit(editor), /Conflict/);
   assert.deepEqual(store.get("events"), []);
   assert.ok(!editor.closed);
+});
+
+test("editing a recurrence on a special day retains phases used by the rest of the series", async () => {
+  const phases = [DEFAULT_CALENDAR.phases[0]];
+  store.set("specialDays", [{ id:"holiday", name:"Holiday", month:0, day:7, repeatYearly:true, phases }]);
+  const series = { ...event, phases:["day", phases[0].id] };
+  store.set("events", [series]);
+  const editor = await DeskDayEditor.open(day, { eventId:event.id });
+  assert.equal(await submit(editor, { name:"New name" }), "");
+  assert.deepEqual(store.get("events")[0].phases, series.phases);
+  const second = await DeskDayEditor.open(day, { eventId:event.id });
+  assert.equal(await submit(second, { selected:[phases[0].id] }), "");
+  assert.deepEqual(store.get("events")[0].phases, [phases[0].id]);
+
+  // An occurrence can have no matching phase. Its metadata is still editable.
+  store.set("events", [event]);
+  const third = await DeskDayEditor.open(day, { eventId:event.id });
+  assert.equal(await submit(third, { name:"New alert" }), "");
+  assert.deepEqual(store.get("events")[0].phases, ["day"]);
 });
 
 test("combined save validates both halves before updating phases and adding an event", async () => {

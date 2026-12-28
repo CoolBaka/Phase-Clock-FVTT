@@ -15,26 +15,22 @@ import {
   getSeasonForMonth,
   getSpecialDayForDate,
   makeId,
+  normalizeSpecialDays,
   safeColor
 } from "./calendar-utils.mjs";
 import { MODULE_ID, PHASE_PALETTE, SETTINGS } from "./constants.mjs";
 import { bindMoonPreviews, deskEvents, prepareDeskView } from "./desk-calendar.mjs";
-import { DeskDayEditor } from "./desk-day-editor.mjs";
-import { phaseClockEngine } from "./engine.mjs";
+import { DeskDayEditor, checkScheduleEvents, isCurrentEvent, otherEventPhases, saveDayEvent } from "./desk-day-editor.mjs";
+import { phaseClockEngine, TimeChangeDenied } from "./engine.mjs";
 import { bindPhaseSymbols, refreshPhaseSymbols } from "./phase-symbol-picker.mjs";
 import { moonIconHtml, trackedMoonId, trackMoon } from "./moon-icon.mjs";
+import { preserveColorInputs, readColorInput, setColorInput } from "./theme.mjs";
 
 // Calendar cells represent a whole date, so use midday as the moon-phase sample.
 const CALENDAR_MOON_DAY_FRACTION = 0.5;
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
-
-function compareSpecialToDate(special, date) {
-  if ( special.month !== date.month || special.day !== date.day ) return false;
-  if ( special.repeatYearly !== false ) return true;
-  return special.year === date.year;
-}
 
 /**
  * Full calendar view with the right-side day, settings, theme, and time rails.
@@ -88,9 +84,9 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #selectedDay = null;
   #retainedEditor = null;
   #dayPanelOpen = false;
+  #specialDraft = null;
   #eventDraft = null;
   #saving = false;
-  #refreshAfterSave = false;
   #onStateChanged = null;
   #onDataChanged = null;
   #layout = "desk";
@@ -191,7 +187,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const view = getMoonView(moon, absoluteDay, CALENDAR_MOON_DAY_FRACTION);
         const tooltip = game.i18n.format("PHASECLOCK.Calendar.MoonTooltip", {
           moon: view.name,
-          phase: view.phaseName,
+          phase: game.i18n.localize("PHASECLOCK.Desk.Moon" + view.phaseIndex),
           percent: view.illuminationPercent
         });
         return {
@@ -237,6 +233,11 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
           : "",
         moons: dayMoons,
         events: cellEvents,
+        // Classic tiles have room for three moons and two short marker rows.
+        // Keep the full lists in the tooltip when the icons would be clipped.
+        moonSummary: dayMoons.length > 3 ? dayMoons.map(m => escape(m.tooltip)).join("<br>") : "",
+        eventSummary: !this.#desk && cellEvents.length > 3
+          ? cellEvents.map(e => escape(e.label)).join("<br>") : "",
         hasMarkers: Boolean(special) || schedule.source === "weekday" || cellEvents.length > 0,
         title: [
           formatDateLong(calendar, absoluteDay),
@@ -338,14 +339,13 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     };
     if ( this.#desk ) return { ...panel, events: deskEvents(calendar, specialPhases, eventsForDay) };
 
+    if ( this.#dayPanelOpen && !this.#retainedEditor ) this.#specialDraft = selectedSpecial;
     const draft = this.#eventDraft ? clone(this.#eventDraft) : null;
     const repeatable = Boolean(draft && draft.repeat?.type && draft.repeat.type !== "none");
     const repeatType = draft?.repeat?.type ?? "none";
     const repeatInterval = Math.max(1, asInteger(draft?.repeat?.interval, 1));
     const draftPhases = draft?.phases ?? [];
-    const eventStart = draft
-      ? { year: draft.year, month: draft.month, day: draft.day }
-      : { year: selectedDate.year, month: selectedDate.month, day: selectedDate.day };
+    const phaseOptions = [...layout.phases, ...otherEventPhases(calendar, draft, layout.phases, draftPhases)];
     return {
       ...panel,
       events: eventsForDay.map(event => {
@@ -367,15 +367,13 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }),
       eventOpen: Boolean(draft),
       eventEditing: Boolean(draft),
-      eventId: draft?.id ?? "",
       eventName: draft?.name ?? "",
       eventDescription: draft?.description ?? "",
       eventAlarm: draft?.alarm === true,
       eventRepeatable: repeatable,
       eventRepeatType: repeatType,
       eventRepeatInterval: repeatInterval,
-      eventStart,
-      eventPhaseOptions: layout.phases.map(phase => ({
+      eventPhaseOptions: phaseOptions.map(phase => ({
         id: phase.id,
         name: phase.name,
         color: safeColor(phase.color),
@@ -457,10 +455,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.render();
     };
     this.#onDataChanged = payload => {
-      if ( this.#saving ) {
-        this.#refreshAfterSave = true;
-        return;
-      }
+      if ( this.#saving ) return;
       if ( payload?.type === "calendar" ) {
         if ( !this.#desk ) this.#dayPanelOpen = false;
         this.#popup = null;
@@ -487,8 +482,12 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const panel = this.element?.querySelector("[data-day-panel]");
     if ( !panel ) return;
     bindPhaseSymbols(panel);
+    preserveColorInputs(panel);
     const markEditing = () => panel.setAttribute("data-editing", "");
-    panel.addEventListener("input", markEditing, { once:true });
+    panel.addEventListener("input", event => {
+      markEditing();
+      if ( event.target.matches("[data-phase-color], [data-phase-name]") ) this.#syncEventPhases();
+    });
     panel.addEventListener("click", event => {
       if ( event.target.closest("[data-action$=SpecialPhase], .pc-symbol-palette button") ) markEditing();
     });
@@ -497,6 +496,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     specialToggle?.addEventListener("change", event => {
       const settings = panel.querySelector("[data-special-settings]");
       settings?.toggleAttribute("hidden", !event.currentTarget.checked);
+      this.#syncEventPhases();
     });
 
     const eventToggle = panel.querySelector("[data-event-toggle]");
@@ -637,15 +637,17 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( !rows || !template ) return;
     const fragment = template.content.cloneNode(true);
     const row = fragment.querySelector(".pc-phase-row");
+    row.querySelector("[data-phase-id]").value = makeId("phase");
     const count = rows.querySelectorAll(".pc-phase-row").length + 1;
     row.querySelector("[data-phase-name]").value = game.i18n.format("PHASECLOCK.Settings.NewPhase", { number: count });
     const theme = phaseClockEngine.theme;
-    row.querySelector("[data-phase-color]").value = safeColor(
+    setColorInput(row.querySelector("[data-phase-color]"), safeColor(
       theme.phaseColors[(count - 1) % theme.phaseColors.length],
       PHASE_PALETTE[(count - 1) % PHASE_PALETTE.length]
-    );
+    ));
     rows.append(fragment);
     refreshPhaseSymbols(rows);
+    this.#syncEventPhases();
   }
 
   static #onRemoveSpecialPhase(event, target) {
@@ -658,6 +660,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     target.closest(".pc-phase-row")?.remove();
     refreshPhaseSymbols(rows);
+    this.#syncEventPhases();
   }
 
   static #onMoveSpecialPhase(event, target) {
@@ -671,22 +674,48 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       row.parentElement.insertBefore(row.nextElementSibling, row);
     }
     refreshPhaseSymbols(row.parentElement);
+    this.#syncEventPhases();
+  }
+
+  #syncEventPhases() {
+    const panel = this.element.querySelector("[data-day-panel]");
+    const options = panel?.querySelector(".pc-phase-checks");
+    if ( !options ) return;
+    const calendar = phaseClockEngine.calendar;
+    const selected = Array.from(options.querySelectorAll("[data-event-phase]:checked"), el => el.value);
+    const phases = panel.querySelector("[data-special-toggle]").checked
+      ? this.#readSpecialPhases() : getPhaseSchedule(calendar, [], this.#selectedDay).phases;
+    const extras = otherEventPhases(calendar, this.#eventDraft, phases, selected);
+    // Keep selections by ID, never by the old order or a name being edited.
+    const template = options.querySelector(".pc-phase-check");
+    options.replaceChildren(...[...phases, ...extras].map(phase => {
+      const choice = template.cloneNode(true);
+      const input = choice.querySelector("input");
+      input.value = phase.id;
+      input.checked = selected.includes(phase.id);
+      choice.style.setProperty("--phase-color", safeColor(phase.color));
+      choice.lastElementChild.textContent = phase.name;
+      return choice;
+    }));
   }
 
   #readSpecialPhases() {
     const rows = this.element.querySelectorAll("[data-special-phase-rows] .pc-phase-row");
-    return Array.from(rows).map((row, index) => ({
-      id: row.querySelector("[data-phase-id]")?.value?.trim() || "",
-      symbol: row.querySelector("[data-phase-symbol]").value,
-      name: row.querySelector("[data-phase-name]")?.value?.trim()
-        || game.i18n.format("PHASECLOCK.Settings.NewPhase", { number: index + 1 }),
-      length: Math.max(0.1, Number(row.querySelector("[data-phase-length]")?.value) || 1),
-      color: safeColor(row.querySelector("[data-phase-color]")?.value,
-        PHASE_PALETTE[index % PHASE_PALETTE.length])
-    }));
+    return Array.from(rows, (row, index) => {
+      const id = row.querySelector("[data-phase-id]")?.value?.trim() || "";
+      const color = row.querySelector("[data-phase-color]");
+      return {
+        id,
+        symbol: row.querySelector("[data-phase-symbol]").value,
+        name: row.querySelector("[data-phase-name]")?.value?.trim()
+          || game.i18n.format("PHASECLOCK.Settings.NewPhase", { number: index + 1 }),
+        length: Math.max(0.1, Number(row.querySelector("[data-phase-length]")?.value) || 1),
+        color: safeColor(readColorInput(color), PHASE_PALETTE[index % PHASE_PALETTE.length])
+      };
+    });
   }
 
-  #readEventForm(panel, selectedDate) {
+  #readEventForm(panel) {
     const form = panel.querySelector("[data-event-form]");
     if ( !form || form.hasAttribute("hidden") ) return null;
 
@@ -707,15 +736,11 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const repeatInterval = Math.max(1, asInteger(form.querySelector("[data-event-repeat-interval]")?.value, 1));
 
     return {
-      id: form.querySelector("[data-event-id]")?.value ?? "",
       name,
       description: description || name,
       phases,
       alarm: form.querySelector("[data-event-alarm]")?.checked === true,
-      repeat: { type: repeatType, interval: repeatInterval },
-      year: asInteger(form.querySelector("[data-event-start-year]")?.value, selectedDate.year),
-      month: asInteger(form.querySelector("[data-event-start-month]")?.value, selectedDate.month),
-      day: asInteger(form.querySelector("[data-event-start-day]")?.value, selectedDate.day)
+      repeat: { type: repeatType, interval: repeatInterval }
     };
   }
 
@@ -725,15 +750,21 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return;
     }
     const panel = this.element.querySelector("[data-day-panel]");
-    if ( !panel || this.#selectedDay === null ) return;
+    if ( this.#saving || !panel || this.#selectedDay === null ) return;
 
     const calendar = phaseClockEngine.calendar;
     const selectedDate = dateFromAbsolute(calendar, this.#selectedDay);
-    const specialDays = clone(phaseClockEngine.specialDays);
+    const specialDays = phaseClockEngine.specialDays.slice();
+    const current = getSpecialDayForDate(calendar, specialDays, selectedDate);
+    const eventData = this.#readEventForm(panel);
+    if ( eventData === false ) return;
+    if ( JSON.stringify(current) !== JSON.stringify(this.#specialDraft)
+      || (eventData && !isCurrentEvent(phaseClockEngine.events, this.#eventDraft)) ) {
+      ui.notifications.warn(game.i18n.localize("PHASECLOCK.DeskEditor.Conflict"));
+      return;
+    }
     const makeSpecial = panel.querySelector("[data-special-toggle]")?.checked === true;
-    const specialId = panel.querySelector("[data-special-id]")?.value ?? "";
-    const existingSpecialIndex = specialDays.findIndex(entry =>
-      (specialId && entry.id === specialId) || compareSpecialToDate(entry, selectedDate));
+    let special = null;
 
     if ( makeSpecial ) {
       const name = panel.querySelector("[data-special-name]")?.value?.trim()
@@ -744,66 +775,49 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ui.notifications.warn(game.i18n.localize("PHASECLOCK.Calendar.SpecialNeedsPhase"));
         return;
       }
-      const special = {
-        id: existingSpecialIndex >= 0 ? specialDays[existingSpecialIndex].id : makeId("special"),
+      [special] = normalizeSpecialDays([{
+        id: current?.id ?? makeId("special"),
         name,
         month: selectedDate.month,
         day: selectedDate.day,
         year: repeatYearly ? null : selectedDate.year,
         repeatYearly,
         phases
-      };
-      if ( existingSpecialIndex >= 0 ) specialDays[existingSpecialIndex] = special;
-      else specialDays.push(special);
-    }
-    else if ( existingSpecialIndex >= 0 ) {
-      specialDays.splice(existingSpecialIndex, 1);
+      }], calendar);
     }
 
-    const eventData = this.#readEventForm(panel, selectedDate);
-    if ( eventData === false ) return;
-    const events = clone(phaseClockEngine.events);
-    if ( eventData ) {
-      if ( eventData.id ) {
-        const existingIndex = events.findIndex(event => event.id === eventData.id);
-        if ( existingIndex >= 0 ) {
-          events[existingIndex] = {
-            ...events[existingIndex],
-            ...eventData,
-            description: eventData.description,
-            repeat: eventData.repeat
-          };
-        }
-        else {
-          events.push({
-            ...eventData,
-            id: eventData.id,
-            fired: [],
-            createdAt: Date.now()
-          });
-        }
+    const changeSchedule = JSON.stringify(current) !== JSON.stringify(special);
+    if ( changeSchedule ) {
+      const base = getPhaseSchedule(calendar, [], this.#selectedDay).phases;
+      try {
+        checkScheduleEvents(calendar, selectedDate, current?.phases ?? base,
+          special?.phases ?? base, eventData ? this.#eventDraft?.id : null);
       }
-      else {
-        events.push({
-          ...eventData,
-          id: makeId("event"),
-          fired: [],
-          createdAt: Date.now()
-        });
+      catch ( error ) {
+        return ui.notifications.warn(error.message);
       }
     }
 
     this.#saving = true;
     this.element.classList.add("pc-saving");
+    let scheduleSaved = false;
     try {
-      await phaseClockEngine.saveSpecialDays(specialDays);
-      if ( eventData ) await phaseClockEngine.saveEvents(events);
+      if ( changeSchedule ) {
+        const index = specialDays.indexOf(current);
+        if ( !current ) specialDays.push(special);
+        else if ( special ) specialDays[index] = special;
+        else specialDays.splice(index, 1);
+        await phaseClockEngine.saveSpecialDays(specialDays);
+        this.#specialDraft = special;
+        scheduleSaved = true;
+      }
+      if ( eventData ) await saveDayEvent(this.#eventDraft, eventData, selectedDate);
       panel.removeAttribute("data-editing");
       this.#eventDraft = null;
-      this.#refreshAfterSave = false;
     }
     catch ( error ) {
       console.error("Phase Clock | Failed to save day", error);
+      if ( scheduleSaved ) ui.notifications.warn(game.i18n.localize("PHASECLOCK.DeskEditor.PartialSave"));
       ui.notifications.error(error.message);
       return;
     }
@@ -881,6 +895,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       await phaseClockEngine.jumpToDayStart(target);
     }
     catch ( error ) {
+      if ( error instanceof TimeChangeDenied ) return ui.notifications.info(error.message);
       console.error("Phase Clock | Failed to jump to day", error);
       ui.notifications.error(error.message);
     }
